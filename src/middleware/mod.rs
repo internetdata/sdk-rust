@@ -314,8 +314,8 @@ impl Core {
         if let Some(agent) = agent {
             lookup = lookup.user_agent(agent.clone());
         }
-        let served = match self.client.lookup_served(&ip, lookup).await {
-            Ok(served) => served,
+        let found = match self.client.lookup_with(&ip, lookup).await {
+            Ok(found) => found,
             Err(error) => {
                 return Ok(Lookup {
                     blocked: self.fail_closed,
@@ -326,7 +326,7 @@ impl Core {
             }
         };
 
-        let result = &served.lookup;
+        let result = &found;
         if agent.is_some() && !result.is_bogon && result.user_agent.is_none() {
             self.report(
                 "allow_bots sent the request's user agent, and the answer carries no user_agent \
@@ -352,7 +352,7 @@ impl Core {
                 // Only rendered when a condition exists: matching is by WIRE
                 // name, and rendering it for every request that never had a
                 // policy would be pure cost.
-                let answer = served.wire();
+                let answer = found.wire();
                 // A request that sent no agent has no verdict to lack, whatever the plan serves.
                 let unsent: &[&str] =
                     if self.agents.is_some() && agent.is_none() { &["user_agent"] } else { &[] };
@@ -364,7 +364,7 @@ impl Core {
                 condition::matches(condition, &answer)
             }
         };
-        Ok(Lookup { blocked, ip: Some(ip), result: Some(served.lookup), error: None })
+        Ok(Lookup { blocked, ip: Some(ip), result: Some(found), error: None })
     }
 
     fn report_missing(

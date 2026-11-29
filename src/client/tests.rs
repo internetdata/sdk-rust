@@ -1,5 +1,5 @@
-// A spent trial's or a reached cap's answer is cached for a minute at most, or
-// for the client's TTL when that is shorter, a batch's entries included. A unit
+// A capped answer is cached for a minute at most, or for the client's TTL when
+// that is shorter, a batch's entries included, and each hit raises again. A unit
 // test because when an entry expires is private: moka keeps it, and only the
 // client's own record of what it set can be read back.
 
@@ -7,15 +7,13 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use super::Client;
-use crate::lookup::Served;
 use crate::models::LookupResponse;
 use crate::support;
-use crate::{BatchOptions, Lookup};
+use crate::{BatchOptions, ErrorKind, Lookup};
 use support::{Route, Stub, answer_value};
 
 const PLAIN: &str = "45.83.91.1";
 const UNFLAGGED: &str = "45.83.91.2";
-const TRIAL: &str = "45.83.91.3";
 const CAP: &str = "45.83.91.4";
 
 const HOUR: Duration = Duration::from_secs(60 * 60);
@@ -25,8 +23,7 @@ const FIVE_SECONDS: Duration = Duration::from_secs(5);
 fn flagged(ip: &str) -> serde_json::Value {
     let mut body = answer_value(ip);
     let flags = match ip {
-        UNFLAGGED => serde_json::json!({"trial_expired": false, "cap_reached": false}),
-        TRIAL => serde_json::json!({"trial_expired": true}),
+        UNFLAGGED => serde_json::json!({"cap_reached": false}),
         CAP => serde_json::json!({"cap_reached": true}),
         _ => serde_json::json!({}),
     };
@@ -36,8 +33,7 @@ fn flagged(ip: &str) -> serde_json::Value {
 
 async fn stub() -> Arc<Stub> {
     Stub::start(
-        [PLAIN, UNFLAGGED, TRIAL, CAP]
-            .map(|ip| (format!("/{ip}"), Route::ok(flagged(ip).to_string()))),
+        [PLAIN, UNFLAGGED, CAP].map(|ip| (format!("/{ip}"), Route::ok(flagged(ip).to_string()))),
     )
     .await
 }
@@ -53,9 +49,9 @@ fn expiry(client: &Client, ip: &str) -> Instant {
         .unwrap_or_else(|| panic!("{ip} was not cached"))
 }
 
-fn served(ip: &str) -> Served {
+fn answer(ip: &str) -> Lookup {
     let answer = serde_json::from_value::<LookupResponse>(flagged(ip)).expect("an answer");
-    Served::whole(Lookup::served(answer))
+    Lookup { answer }
 }
 
 #[tokio::test]
@@ -63,9 +59,7 @@ async fn each_answer_is_cached_as_long_as_its_flags_allow() {
     let cases = [
         (PLAIN, HOUR, HOUR),
         (UNFLAGGED, HOUR, HOUR),
-        (TRIAL, HOUR, MINUTE),
         (CAP, HOUR, MINUTE),
-        (TRIAL, FIVE_SECONDS, FIVE_SECONDS),
         (CAP, FIVE_SECONDS, FIVE_SECONDS),
         (PLAIN, FIVE_SECONDS, FIVE_SECONDS),
     ];
@@ -75,11 +69,20 @@ async fn each_answer_is_cached_as_long_as_its_flags_allow() {
             let client = stub.client().cache(100, ttl).build().expect("build");
 
             let before = Instant::now();
-            if how == "lookup" {
-                client.lookup(ip).await.expect("lookup");
+            // A capped answer raises, and is cached all the same.
+            let capped = ip == CAP;
+            let outcome = if how == "lookup" {
+                client.lookup(ip).await.map(drop)
             } else {
                 let answers = client.lookup_batch([ip, PLAIN], BatchOptions::new()).await;
-                answers[ip].as_ref().expect("a batch entry");
+                answers.get(ip).expect("answered").as_ref().map(drop).map_err(|e| e.restated())
+            };
+            match outcome {
+                Ok(()) => assert!(!capped, "{how}: a capped answer was handed back"),
+                Err(err) => {
+                    assert!(capped, "{how}: {ip} failed: {err}");
+                    assert_eq!(err.kind(), ErrorKind::QuotaExceeded);
+                }
             }
             let after = Instant::now();
 
@@ -94,19 +97,17 @@ async fn each_answer_is_cached_as_long_as_its_flags_allow() {
 }
 
 #[tokio::test]
-async fn a_reduced_answer_is_still_cached_so_a_repeat_sends_nothing() {
+async fn a_capped_answer_is_still_cached_so_a_repeat_sends_nothing_and_raises_again() {
     let stub = stub().await;
     let client = stub.client().build().expect("build");
 
-    for ip in [TRIAL, CAP] {
-        client.lookup(ip).await.expect("lookup");
-        let again = client.lookup(ip).await.expect("lookup");
-        assert!(
-            again.trial_expired == Some(true) || again.cap_reached == Some(true),
-            "{ip}: the cached answer lost its flag"
-        );
+    for round in 0..3 {
+        let err = client.lookup(CAP).await.expect_err("a capped answer raises");
+        assert_eq!(err.kind(), ErrorKind::QuotaExceeded, "round {round}");
+        let kept = err.capped().and_then(|capped| capped.lookup()).expect("the answer");
+        assert_eq!(kept.cap_reached, Some(true), "round {round}: the cached answer lost its flag");
     }
-    assert_eq!(stub.count(), 2, "a repeat of a reduced answer went to the API");
+    assert_eq!(stub.count(), 1, "a repeat of a capped answer went to the API");
 }
 
 #[tokio::test]
@@ -115,11 +116,11 @@ async fn a_replaced_answer_lives_as_long_as_the_new_one_may() {
     let client = stub.client().build().expect("build");
     let cache = client.0.cache.as_ref().expect("a cache");
 
-    cache.insert(PLAIN.to_owned(), served(PLAIN)).await;
+    cache.insert(PLAIN.to_owned(), answer(PLAIN)).await;
     let before = Instant::now();
-    cache.insert(PLAIN.to_owned(), served(TRIAL)).await;
-    assert!(expiry(&client, PLAIN) <= Instant::now() + MINUTE, "a reduced answer kept the TTL");
+    cache.insert(PLAIN.to_owned(), answer(CAP)).await;
+    assert!(expiry(&client, PLAIN) <= Instant::now() + MINUTE, "a capped answer kept the TTL");
 
-    cache.insert(PLAIN.to_owned(), served(PLAIN)).await;
+    cache.insert(PLAIN.to_owned(), answer(PLAIN)).await;
     assert!(expiry(&client, PLAIN) >= before + HOUR - MINUTE, "a full answer kept a minute");
 }

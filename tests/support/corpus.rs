@@ -87,11 +87,30 @@ pub struct LookupCase {
     pub target: Value,
     pub status: u16,
     pub body: Value,
+    #[serde(default)]
+    pub repeat: Option<u32>,
     pub expect: LookupExpect,
 }
 
+/// What must hold of a served answer: an answer read in full carries these
+/// members at the top, a capped one's under `result`, which is checked against
+/// the answer its error carries. `raises` is what the call fails with, and
+/// `httpRequests` how many requests reached the stub across the `repeat` calls.
 #[derive(Deserialize)]
 pub struct LookupExpect {
+    #[serde(flatten)]
+    pub members: AnswerMembers,
+    #[serde(default)]
+    pub raises: Option<Raises>,
+    #[serde(default)]
+    pub result: Option<AnswerMembers>,
+    #[serde(default, rename = "httpRequests")]
+    pub http_requests: Option<usize>,
+}
+
+/// The members an answer must and must not carry, as the wire spells them.
+#[derive(Deserialize)]
+pub struct AnswerMembers {
     #[serde(default)]
     pub present: serde_json::Map<String, Value>,
     #[serde(default)]
@@ -104,12 +123,24 @@ pub struct LookupExpect {
     pub absent_in: HashMap<String, Vec<String>>,
 }
 
+/// The error a capped answer raises.
+#[derive(Deserialize)]
+pub struct Raises {
+    pub kind: String,
+    pub retryable: bool,
+    pub status: u16,
+    pub message: String,
+}
+
 #[derive(Deserialize)]
 pub struct BatchCase {
     pub name: String,
     pub input: Vec<String>,
     #[serde(default)]
     pub repeat: Option<u32>,
+    /// The entry body the stub serves for a key, in place of the usual answer.
+    #[serde(default)]
+    pub serve: HashMap<String, Value>,
     pub expect: BatchExpect,
 }
 
@@ -127,6 +158,11 @@ pub struct BatchExpect {
     pub key_count: Option<usize>,
     #[serde(default, rename = "errorKinds")]
     pub error_kinds: HashMap<String, String>,
+    /// What an entry's error is, and what its `result` carries.
+    #[serde(default, rename = "errorRaises")]
+    pub error_raises: HashMap<String, Raises>,
+    #[serde(default, rename = "errorResults")]
+    pub error_results: HashMap<String, AnswerMembers>,
 }
 
 #[derive(Deserialize)]
@@ -449,9 +485,36 @@ where
 /// evaluated, and which conditions must be refused outright.
 #[derive(Deserialize)]
 pub struct Middleware {
+    pub capped: CappedCase,
     pub conditions: Vec<ConditionCase>,
     #[serde(rename = "invalidConditions")]
     pub invalid_conditions: Vec<InvalidConditionCase>,
+}
+
+/// A lookup answered `cap_reached: true`, which a middleware treats as a failed one.
+#[derive(Deserialize)]
+pub struct CappedCase {
+    pub why: String,
+    pub body: Value,
+    pub expect: CappedExpect,
+}
+
+#[derive(Deserialize)]
+pub struct CappedExpect {
+    pub attached: bool,
+    #[serde(rename = "failOpen")]
+    pub fail_open: String,
+    #[serde(rename = "failClosed")]
+    pub fail_closed: String,
+    pub log: CappedLog,
+}
+
+#[derive(Deserialize)]
+pub struct CappedLog {
+    pub level: String,
+    pub names: String,
+    #[serde(rename = "atMostPerSeconds")]
+    pub at_most_per_seconds: u64,
 }
 
 #[derive(Deserialize)]

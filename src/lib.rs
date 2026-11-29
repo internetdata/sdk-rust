@@ -22,17 +22,34 @@
 //!
 //! # Absent is not false
 //!
-//! Every member a plan can leave out is an [`Option`], because your key decides
-//! which of them the API sends. `None` means "not in your plan", which is a
+//! Every member an answer can leave out is an [`Option`], because your key decides
+//! which of them the API sends. `None` means "not in this answer", which is a
 //! different answer from `Some(false)`. Read the option itself wherever that
 //! matters, or `unwrap_or(false)` when all you want to know is whether an
-//! address is flagged. The exception is eight flags a paid plan or a free key's
+//! address is flagged. That includes the eight flags a paid plan or a free key's
 //! full answers serve and the basics do not (`is_bot`, `is_carrier`,
 //! `is_satellite`, `is_ssh`, `is_smtp`, `is_web`, `is_dns_resolver` and
-//! `is_bittorrent`): they stay `bool` and read `false` when the answer leaves
-//! them out. So does the network's `asn.type`, a `String` that reads empty, and
-//! the address's `company` and `abuse`, which read as objects with every member
-//! empty. The next major makes all eleven `Option`s.
+//! `is_bittorrent`), the network's `asn.type`, and the address's `company` and
+//! `abuse`.
+//!
+//! # A capped answer raises
+//!
+//! A key whose organization has used up its lookups with every field is answered
+//! the basics with `cap_reached: true`, and that answer fails the call as
+//! [`Error::Capped`], whose kind is [`ErrorKind::QuotaExceeded`]. It is never
+//! retried, and it carries the answer, so a catch still has the basics:
+//!
+//! ```no_run
+//! # async fn run(client: internetdata::Client) {
+//! match client.lookup("146.70.116.130").await {
+//!     Ok(result) => println!("{}", result.location.country),
+//!     Err(err) => match err.capped().and_then(|capped| capped.lookup()) {
+//!         Some(result) => println!("{} (the basics)", result.location.country),
+//!         None => println!("{} {}", err.kind(), err.retryable()),
+//!     },
+//! }
+//! # }
+//! ```
 //!
 //! # Async only
 //!
@@ -66,6 +83,7 @@ mod lookup;
 pub mod middleware;
 mod oauth;
 mod objects;
+mod present;
 mod transport;
 
 // The unit tests reuse the integration suite's stub, loaded once for them all,
@@ -80,7 +98,7 @@ pub use bogon::is_bogon;
 pub use client::{BatchOptions, Client, ClientBuilder, DEFAULT_BASE_URL, LookupOptions};
 pub use database::{DatabaseApi, DownloadOptions};
 pub use entitlement::{Entitlement, EntitlementApikey, EntitlementPlan, EntitlementUsage};
-pub use error::{Error, ErrorKind};
+pub use error::{CappedAnswer, Error, ErrorKind};
 pub use lookup::Lookup;
 pub use oauth::{
     AuthorizationUrlOptions, ClientRegistration, DeviceAuthorization, DeviceAuthorizationOptions,

@@ -65,15 +65,15 @@ pub(crate) fn bogon_lookup(ip: &str) -> Lookup {
             is_pubproxy: Some(false),
             is_hosting: Some(false),
             is_cdn: Some(false),
-            is_bot: false,
+            is_bot: Some(false),
             is_anycast: false,
-            is_carrier: false,
-            is_satellite: false,
-            is_ssh: false,
-            is_smtp: false,
-            is_web: false,
-            is_dns_resolver: false,
-            is_bittorrent: false,
+            is_carrier: Some(false),
+            is_satellite: Some(false),
+            is_ssh: Some(false),
+            is_smtp: Some(false),
+            is_web: Some(false),
+            is_dns_resolver: Some(false),
+            is_bittorrent: Some(false),
             vpn: Some(Box::default()),
             tor: Box::default(),
             relay: Box::default(),
@@ -104,10 +104,14 @@ pub(crate) fn bogon_lookup(ip: &str) -> Lookup {
                 last_changed: empty(),
                 ..Location::default()
             }),
-            asn: Box::new(Asn { country: empty(), rpki_status: empty(), ..Asn::default() }),
-            company: Box::new(Company { r#type: empty(), country: empty(), ..Company::default() }),
+            asn: Box::new(Asn { r#type: empty(), ..Asn::default() }),
+            company: Some(Box::new(Company {
+                r#type: empty(),
+                country: empty(),
+                ..Company::default()
+            })),
             hostname: String::new(),
-            abuse: Box::new(AbuseContact {
+            abuse: Some(Box::new(AbuseContact {
                 name: empty(),
                 phone: empty(),
                 address: empty(),
@@ -116,15 +120,13 @@ pub(crate) fn bogon_lookup(ip: &str) -> Lookup {
                 validated: Some(false),
                 unvalidated_since: empty(),
                 ..AbuseContact::default()
-            }),
+            })),
             whois: Some(Box::default()),
             rwhois: Some(Box::default()),
             hosted_domains: Some(Box::new(HostedDomains { total: 0, domains: Some(Vec::new()) })),
             // Only an answer to a lookup that sent a user agent carries it.
             user_agent: None,
-            // Only a free-plan key's answers carry it, and a bogon is answered here.
-            trial_expired: None,
-            // Only a paid-plan key's answers carry it.
+            // Only an answer to a key carries it, and a bogon is answered here.
             cap_reached: None,
         },
     }

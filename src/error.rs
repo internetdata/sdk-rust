@@ -2,6 +2,14 @@ use std::time::Duration;
 
 use serde::Deserialize;
 
+use crate::lookup::Lookup;
+use crate::models::{AsnLookupResponse, DomainLookupResponse};
+
+/// What a capped answer's error says: no figure and no plan, which an answer's
+/// own members do not name either.
+pub(crate) const CAPPED_MESSAGE: &str =
+    "this organization's lookups with every field are used up; this answer has the basics";
+
 /// What every failure from this crate is.
 ///
 /// Match on [`Error::kind`] to branch, or ask [`Error::retryable`] whether
@@ -31,9 +39,70 @@ pub enum Error {
     /// what tells those apart.
     Io(std::io::Error),
 
+    /// The API answered, with the basics only: the key's organization has used up
+    /// its lookups with every field (a free key's for the UTC day, a paid key's
+    /// quota or overage cap), and the answer carries `cap_reached: true`. Its
+    /// [`ErrorKind`] is [`ErrorKind::QuotaExceeded`], its status 200, and it is
+    /// never retried. Catching it is the one way to carry on: `result` is the
+    /// answer the call would have returned, so a catch still has the basics.
+    ///
+    /// A bogon and an answer without a key never raise it, and no client option
+    /// turns it off. A batch holds it as the entry's value, and the batch still
+    /// returns.
+    Capped {
+        /// Always: this organization's lookups with every field are used up; this
+        /// answer has the basics.
+        message: String,
+        /// The answer, as the call's own type: [`CappedAnswer::Lookup`] from
+        /// [`Client::lookup`](crate::Client::lookup), a batch entry and
+        /// [`Client::my_ip`](crate::Client::my_ip), [`CappedAnswer::Asn`] from
+        /// [`Client::lookup_asn`](crate::Client::lookup_asn) and
+        /// [`CappedAnswer::Domain`] from
+        /// [`Client::lookup_domain`](crate::Client::lookup_domain).
+        result: Box<CappedAnswer>,
+    },
+
     /// The client was asked for something it cannot do, before any request was
     /// sent: an unusable base URL, or a cache sized at zero.
     Config(String),
+}
+
+/// The answer a capped call carried: the basics, as the type the call returns.
+#[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
+pub enum CappedAnswer {
+    /// An address's answer, from a lookup, `my_ip` or a batch entry.
+    Lookup(Lookup),
+    /// An AS's answer.
+    Asn(AsnLookupResponse),
+    /// A domain's answer.
+    Domain(DomainLookupResponse),
+}
+
+impl CappedAnswer {
+    /// The address's answer, when the call was a lookup, `my_ip` or a batch.
+    pub fn lookup(&self) -> Option<&Lookup> {
+        match self {
+            Self::Lookup(answer) => Some(answer),
+            _ => None,
+        }
+    }
+
+    /// The AS's answer, when the call was `lookup_asn`.
+    pub fn asn(&self) -> Option<&AsnLookupResponse> {
+        match self {
+            Self::Asn(answer) => Some(answer),
+            _ => None,
+        }
+    }
+
+    /// The domain's answer, when the call was `lookup_domain`.
+    pub fn domain(&self) -> Option<&DomainLookupResponse> {
+        match self {
+            Self::Domain(answer) => Some(answer),
+            _ => None,
+        }
+    }
 }
 
 // Written out rather than derived, because one shape needs a conditional: a
@@ -48,6 +117,9 @@ impl std::fmt::Display for Error {
             Self::Api { kind, message, status, .. } => {
                 write!(f, "internetdata: {kind} (HTTP {status}): {message}")
             }
+            Self::Capped { message, .. } => {
+                write!(f, "internetdata: {} (HTTP 200): {message}", ErrorKind::QuotaExceeded)
+            }
             Self::Network(_) => write!(f, "internetdata: network: {}", self.message()),
             Self::Io(e) => write!(f, "internetdata: io: {e}"),
             Self::Config(m) => write!(f, "internetdata: {m}"),
@@ -60,7 +132,7 @@ impl std::error::Error for Error {
         match self {
             Self::Network(e) => Some(e),
             Self::Io(e) => Some(e),
-            Self::Api { .. } | Self::Config(_) => None,
+            Self::Api { .. } | Self::Capped { .. } | Self::Config(_) => None,
         }
     }
 }
@@ -84,6 +156,9 @@ impl From<std::io::Error> for Error {
 /// itself, carries `Retry-After`, and retrying works. A spent quota carries no
 /// such header, and retrying will not help until the window rolls over or the
 /// limit is raised. The header is the only thing that distinguishes them.
+///
+/// [`ErrorKind::QuotaExceeded`] is also what [`Error::Capped`] is, an answer
+/// with the basics carrying `cap_reached: true`, which arrives as HTTP 200.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ErrorKind {
     BadRequest,
@@ -123,6 +198,7 @@ impl Error {
     pub fn kind(&self) -> ErrorKind {
         match self {
             Self::Api { kind, .. } => *kind,
+            Self::Capped { .. } => ErrorKind::QuotaExceeded,
             Self::Network(_) => ErrorKind::Network,
             Self::Io(_) => ErrorKind::Io,
             Self::Config(_) => ErrorKind::BadRequest,
@@ -147,7 +223,7 @@ impl Error {
     /// The API's own explanation, or the transport failure's text.
     pub fn message(&self) -> String {
         match self {
-            Self::Api { message, .. } => message.clone(),
+            Self::Api { message, .. } | Self::Capped { message, .. } => message.clone(),
             // reqwest names a timeout only in its source chain, which a batch
             // entry restating this error does not keep.
             Self::Network(e) if e.is_timeout() => format!("timed out: {e}"),
@@ -161,6 +237,7 @@ impl Error {
     pub fn status(&self) -> Option<u16> {
         match self {
             Self::Api { status, .. } if *status != 0 => Some(*status),
+            Self::Capped { .. } => Some(200),
             _ => None,
         }
     }
@@ -171,6 +248,18 @@ impl Error {
             Self::Api { retry_after, .. } => *retry_after,
             _ => None,
         }
+    }
+
+    /// The answer a capped call carried, when this is [`Error::Capped`].
+    pub fn capped(&self) -> Option<&CappedAnswer> {
+        match self {
+            Self::Capped { result, .. } => Some(result),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn capped_answer(result: CappedAnswer) -> Self {
+        Self::Capped { message: CAPPED_MESSAGE.to_owned(), result: Box::new(result) }
     }
 
     pub(crate) fn from_response(status: u16, retry_after: Option<Duration>, body: &str) -> Self {
@@ -197,6 +286,9 @@ impl Error {
     /// failure is restated as an API-shaped error with the same kind, message
     /// and retry advice; a transport failure keeps `status()` at `None`.
     pub(crate) fn restated(&self) -> Self {
+        if let Self::Capped { message, result } = self {
+            return Self::Capped { message: message.clone(), result: result.clone() };
+        }
         Self::Api {
             kind: self.kind(),
             message: self.message(),

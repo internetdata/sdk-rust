@@ -209,42 +209,23 @@ async fn a_bogon_is_answered_locally_in_the_widest_shape() {
     assert_eq!(stub.count(), 0, "a bogon must not reach the network");
 }
 
-// Held at their public `bool` until the next major: an answer without one reads
-// false, so the corpus's `absent` asks for false here and for none of the others.
-// The AS's `type` is held the same way as a `String`, which reads empty, and the
-// address's `company` and `abuse` as the object of their type with each member
-// empty.
-const HELD: [&str; 8] = [
-    "is_bot",
-    "is_carrier",
-    "is_satellite",
-    "is_ssh",
-    "is_smtp",
-    "is_web",
-    "is_dns_resolver",
-    "is_bittorrent",
-];
-
-/// The two objects held the same way, and what each reads when the answer has
-/// none.
-fn held_object(member: &str) -> Option<Value> {
-    match member {
-        "company" => Some(json!({ "name": "", "domain": "" })),
-        "abuse" => Some(json!({ "email": "" })),
-        _ => None,
-    }
-}
-
-/// Absent is "not in your plan" and present-and-false is "checked, and no", for
-/// every member, the paid ones inside a shared object included. Each served
+/// Absent is "not in this answer" and present-and-false is "checked, and no", for
+/// every member, the paid ones inside a shared object and the eight flags,
+/// `asn.type`, `company` and `abuse` included, with no exception: each served
 /// answer decodes and re-encodes as it was served, so nothing was dropped,
 /// defaulted or invented on the way through.
+///
+/// An answer carrying `cap_reached: true` raises `quota_exceeded` instead, and
+/// the same checks run against the answer its error carries: a suite that never
+/// read `raises` would pass those cases without reading anything.
 #[tokio::test]
 async fn a_lookup_preserves_absent_versus_false_across_every_plan_shape() {
     let cases = corpus::load().lookup;
     for call in ["lookup", "lookupAsn", "lookupDomain"] {
         assert!(cases.iter().any(|case| case.call == call), "the corpus has no {call} case");
     }
+    let capped = cases.iter().filter(|case| case.expect.raises.is_some()).count();
+    assert!(capped >= 5, "the corpus raises on {capped} lookups, want every capped answer");
 
     for case in cases {
         let target = match &case.target {
@@ -257,87 +238,99 @@ async fn a_lookup_preserves_absent_versus_false_across_every_plan_shape() {
             "lookupDomain" => format!("/domain/{target}"),
             call => panic!("{}: a call this suite does not know: {call}", case.name),
         };
+        let name = &case.name;
         let stub = Stub::start([(path, Route::json(case.status, case.body.to_string()))]).await;
         let client = stub.client().build().expect("build");
 
-        let wire = match case.call.as_str() {
-            "lookup" => to_wire(client.lookup(&target).await.map(|result| result.answer)),
-            "lookupAsn" => {
-                let asn = case.target.as_u64().and_then(|asn| u32::try_from(asn).ok());
-                to_wire(client.lookup_asn(asn.expect("an AS number")).await)
-            }
-            _ => to_wire(client.lookup_domain(&target).await),
-        }
-        .unwrap_or_else(|e| panic!("{}: {e}", case.name));
+        let capped = case.body.get("cap_reached") == Some(&json!(true));
+        assert_eq!(case.expect.raises.is_some(), capped, "{name}: raises iff cap_reached is true");
 
-        let name = &case.name;
-        let mut served = case.body.clone();
-        if case.call == "lookup" {
-            for member in HELD {
-                if served.get(member).is_none() {
-                    served[member] = json!(false);
+        let mut wire = None;
+        for call_number in 1..=case.repeat.unwrap_or(1) {
+            let outcome = match case.call.as_str() {
+                "lookup" => {
+                    client.lookup(&target).await.map(|result| to_wire(&result.answer)).map_err(
+                        |e| {
+                            (to_wire_opt(e.capped().and_then(|c| c.lookup()).map(|l| &l.answer)), e)
+                        },
+                    )
+                }
+                "lookupAsn" => {
+                    let asn = case.target.as_u64().and_then(|asn| u32::try_from(asn).ok());
+                    let answer = client.lookup_asn(asn.expect("an AS number")).await;
+                    answer
+                        .map(|a| to_wire(&a))
+                        .map_err(|e| (to_wire_opt(e.capped().and_then(|c| c.asn())), e))
+                }
+                _ => client
+                    .lookup_domain(&target)
+                    .await
+                    .map(|a| to_wire(&a))
+                    .map_err(|e| (to_wire_opt(e.capped().and_then(|c| c.domain())), e)),
+            };
+            match (outcome, &case.expect.raises) {
+                (Ok(answer), None) => wire = Some(answer),
+                (Ok(_), Some(_)) => panic!("{name}: call {call_number} answered, want a raise"),
+                (Err((_, err)), None) => panic!("{name}: {err}"),
+                (Err((carried, err)), Some(raises)) => {
+                    assert_eq!(err.kind().as_str(), raises.kind, "{name}: the kind");
+                    assert_eq!(err.retryable(), raises.retryable, "{name}: retryable");
+                    assert_eq!(err.status(), Some(raises.status), "{name}: the status");
+                    assert_eq!(err.message(), raises.message, "{name}: the message");
+                    wire = Some(carried.unwrap_or_else(|| {
+                        panic!("{name}: call {call_number}'s error carries no answer")
+                    }));
                 }
             }
-            if served["asn"].get("type").is_none() {
-                served["asn"]["type"] = json!("");
-            }
-            for object in ["company", "abuse"] {
-                if served.get(object).is_none() {
-                    served[object] = held_object(object).expect("a held object");
-                }
-            }
         }
-        assert_eq!(wire, served, "{name}: the answer does not re-encode as served");
-        for (member, want) in &case.expect.present {
-            let got = wire.get(member);
-            assert_eq!(got, Some(want), "{name}: {member} must be present and {want}");
+        let wire = wire.expect("a call");
+        if let Some(requests) = case.expect.http_requests {
+            assert_eq!(stub.count(), requests, "{name}: requests that reached the stub");
         }
-        for member in &case.expect.objects {
-            let got = wire.get(member);
-            let container = got.is_some_and(|value| value.is_object() || value.is_array());
-            assert!(container, "{name}: {member} must be present, an object or a list");
-        }
-        for member in &case.expect.empty {
-            let got = wire.get(member);
-            let empty = got.is_some_and(|value| *value == json!({}) || *value == json!([]));
-            assert!(empty, "{name}: {member} must be present and EMPTY, not {got:?}");
-        }
-        for member in &case.expect.absent {
-            let got = wire.get(member);
-            if case.call == "lookup" && held_object(member).is_some() {
-                assert_eq!(
-                    got,
-                    held_object(member).as_ref(),
-                    "{name}: {member} is held as an empty object, not {got:?}"
-                );
-            } else if HELD.contains(&member.as_str()) {
-                assert_eq!(got, Some(&json!(false)), "{name}: {member} is held false, not {got:?}");
-            } else {
-                assert!(got.is_none(), "{name}: {member} must be ABSENT, not {got:?}");
-            }
-        }
-        for (object, members) in &case.expect.absent_in {
-            let held = wire.get(object).unwrap_or_else(|| panic!("{name}: {object} is absent"));
-            for member in members {
-                let got = held.get(member);
-                if case.call == "lookup" && (object.as_str(), member.as_str()) == ("asn", "type") {
-                    assert_eq!(
-                        got,
-                        Some(&json!("")),
-                        "{name}: asn.type is held empty, not {got:?}"
-                    );
-                } else {
-                    assert!(got.is_none(), "{name}: {object}.{member} must be ABSENT, not {got:?}");
-                }
-            }
+
+        assert_eq!(wire, case.body, "{name}: the answer does not re-encode as served");
+        let members = case.expect.result.as_ref().unwrap_or(&case.expect.members);
+        check_members(name, &wire, members);
+    }
+}
+
+/// What a corpus case asks of an answer's members, read off its wire form.
+fn check_members(name: &str, wire: &Value, expect: &corpus::AnswerMembers) {
+    for (member, want) in &expect.present {
+        let got = wire.get(member);
+        assert_eq!(got, Some(want), "{name}: {member} must be present and {want}");
+    }
+    for member in &expect.objects {
+        let got = wire.get(member);
+        let container = got.is_some_and(|value| value.is_object() || value.is_array());
+        assert!(container, "{name}: {member} must be present, an object or a list");
+    }
+    for member in &expect.empty {
+        let got = wire.get(member);
+        let empty = got.is_some_and(|value| *value == json!({}) || *value == json!([]));
+        assert!(empty, "{name}: {member} must be present and EMPTY, not {got:?}");
+    }
+    for member in &expect.absent {
+        let got = wire.get(member);
+        assert!(got.is_none(), "{name}: {member} must be ABSENT, not {got:?}");
+    }
+    for (object, members) in &expect.absent_in {
+        let held = wire.get(object).unwrap_or_else(|| panic!("{name}: {object} is absent"));
+        for member in members {
+            let got = held.get(member);
+            assert!(got.is_none(), "{name}: {object}.{member} must be ABSENT, not {got:?}");
         }
     }
 }
 
 /// Serializing the wire answer is what pins the names the API actually serves:
 /// an absent option is missing from the JSON, a present one is there and false.
-fn to_wire<T: serde::Serialize>(answer: Result<T, Error>) -> Result<Value, Error> {
-    answer.map(|answer| serde_json::to_value(answer).expect("serializing the answer"))
+fn to_wire<T: serde::Serialize>(answer: &T) -> Value {
+    serde_json::to_value(answer).expect("serializing the answer")
+}
+
+fn to_wire_opt<T: serde::Serialize>(answer: Option<&T>) -> Option<Value> {
+    answer.map(to_wire)
 }
 
 #[tokio::test]
@@ -387,6 +380,50 @@ async fn a_cache_hit_issues_no_second_request() {
         client.lookup_batch(&case.input, BatchOptions::new()).await;
     }
     assert_eq!(stub.count(), case.expect.http_requests.expect("httpRequests"));
+}
+
+/// A capped entry is that entry's `quota_exceeded`, carrying the entry's answer
+/// as its result, and the batch still returns: every other entry is answered,
+/// and a repeat within the minute is served from the cache and raises again.
+#[tokio::test]
+async fn a_capped_batch_entry_raises_and_the_batch_returns() {
+    let data = corpus::load();
+    for name in
+        ["a-capped-entry-raises-and-the-batch-returns", "a-capped-entry-cache-hit-raises-again"]
+    {
+        let case = data.batch_case(name);
+        assert!(!case.serve.is_empty() && !case.expect.error_raises.is_empty(), "{name}");
+        let mut routes = Stub::ok_routes(&["1.1.1.1"]);
+        for (ip, body) in &case.serve {
+            routes.push((format!("/{ip}"), Route::ok(body.to_string())));
+        }
+        let stub = Stub::start(routes).await;
+        let client = stub.client().build().expect("build");
+
+        for round in 1..=case.repeat.unwrap_or(1) {
+            let got = client.lookup_batch(&case.input, BatchOptions::new()).await;
+
+            assert_eq!(got.keys().cloned().collect::<Vec<_>>(), case.expect.keys, "{name}");
+            for ip in &case.expect.keys {
+                let Some(raises) = case.expect.error_raises.get(ip) else {
+                    let answer = got[ip].as_ref().unwrap_or_else(|e| panic!("{name}: {ip}: {e}"));
+                    assert_eq!(&answer.ip, ip, "{name}: the rest of the batch is answered");
+                    continue;
+                };
+                let err = got[ip].as_ref().expect_err(&format!("{name}: {ip} must raise"));
+                assert_eq!(err.kind().as_str(), raises.kind, "{name}: {ip} round {round}");
+                assert_eq!(err.retryable(), raises.retryable, "{name}: {ip}");
+                assert_eq!(err.status(), Some(raises.status), "{name}: {ip}");
+                assert_eq!(err.message(), raises.message, "{name}: {ip}");
+                let result = err.capped().and_then(|capped| capped.lookup());
+                let result = result.unwrap_or_else(|| panic!("{name}: {ip}'s error has no result"));
+                let wire = to_wire(&result.answer);
+                check_members(name, &wire, &case.expect.error_results[ip]);
+                assert_eq!(&wire, &case.serve[ip], "{name}: {ip}'s result is the entry served");
+            }
+        }
+        assert_eq!(stub.count(), case.expect.http_requests.expect("httpRequests"), "{name}");
+    }
 }
 
 /// Both the boundary and the absence of any cap: a batch of any size is chunks

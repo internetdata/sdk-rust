@@ -7,7 +7,7 @@ mod support;
 
 use std::time::{Duration, Instant};
 
-use internetdata::{AbuseContact, BatchOptions, Client, Company, Error, ErrorKind, LookupOptions};
+use internetdata::{BatchOptions, Client, Error, ErrorKind, LookupOptions};
 use support::{KEY, Route, Stub, answer, answer_value};
 
 /// An origin that holds every request this long before answering, so only a
@@ -309,7 +309,7 @@ async fn a_bots_answer_says_so_and_whose_bot_it_is() {
     let client = stub.client().retries(0).build().expect("build");
 
     let result = client.lookup("66.249.66.1").await.expect("lookup");
-    assert!(result.is_bot, "is_bot reads straight off the result");
+    assert_eq!(result.is_bot, Some(true), "is_bot reads straight off the result");
     let bot = result.bot.as_deref().expect("a paid answer's bot");
     assert_eq!(bot.provider_name.as_deref(), Some("Google"));
     assert_eq!(bot.agents.as_deref(), Some(&["Googlebot".to_owned()][..]));
@@ -317,8 +317,7 @@ async fn a_bots_answer_says_so_and_whose_bot_it_is() {
 }
 
 // The eight flags a paid plan or a free key's full answers serve and the basics
-// do not: held at their public `bool` until the next major, so an answer without
-// one reads false.
+// do not: an answer without one reads `None`, never false.
 const HELD: [&str; 8] = [
     "is_bot",
     "is_carrier",
@@ -330,7 +329,7 @@ const HELD: [&str; 8] = [
     "is_bittorrent",
 ];
 
-fn held_flags(answer: &internetdata::LookupResponse) -> [bool; 8] {
+fn held_flags(answer: &internetdata::LookupResponse) -> [Option<bool>; 8] {
     [
         answer.is_bot,
         answer.is_carrier,
@@ -343,11 +342,11 @@ fn held_flags(answer: &internetdata::LookupResponse) -> [bool; 8] {
     ]
 }
 
-/// A basics answer carries none of the eight, and they read false, from a
-/// lookup, my_ip and a batch entry alike. One that serves them reads them as
-/// served.
+/// A basics answer carries none of the eight, and they read absent, never false,
+/// from a lookup, my_ip, the cache and a batch entry alike. One that serves them
+/// reads them as served.
 #[tokio::test]
-async fn an_answer_without_the_eight_paid_flags_reads_them_false() {
+async fn an_answer_without_the_eight_paid_flags_reads_them_absent() {
     let mut paid = answer_value("66.249.66.1");
     for flag in HELD {
         paid[flag] = serde_json::json!(true);
@@ -364,20 +363,20 @@ async fn an_answer_without_the_eight_paid_flags_reads_them_false() {
     let client = stub.client().retries(0).build().expect("build");
 
     let served = client.lookup("66.249.66.1").await.expect("lookup");
-    assert_eq!(held_flags(&served), [true; 8], "a served true reads true");
+    assert_eq!(held_flags(&served), [Some(true); 8], "a served true reads true");
     let lookup = client.lookup("45.83.91.1").await.expect("an answer without the eight");
-    assert_eq!(held_flags(&lookup), [false; 8], "an absent flag reads false");
+    assert_eq!(held_flags(&lookup), [None; 8], "an absent flag reads absent");
     let myip = client.my_ip().await.expect("my_ip without the eight");
-    assert_eq!(held_flags(&myip), [false; 8], "my_ip reads them false");
+    assert_eq!(held_flags(&myip), [None; 8], "my_ip reads them absent");
     let again = client.lookup("45.83.91.1").await.expect("from the cache");
-    assert_eq!(held_flags(&again), [false; 8], "a cached answer reads them false");
+    assert_eq!(held_flags(&again), [None; 8], "a cached answer reads them absent");
 
     let mut batch =
         client.lookup_batch(["66.249.66.1", "8.8.4.4"], BatchOptions::new().concurrency(1)).await;
     let paid = batch.swap_remove("66.249.66.1").expect("answered").expect("a batch entry");
-    assert_eq!(held_flags(&paid), [true; 8], "a batch entry that serves them");
+    assert_eq!(held_flags(&paid), [Some(true); 8], "a batch entry that serves them");
     let plain = batch.swap_remove("8.8.4.4").expect("answered").expect("a batch entry");
-    assert_eq!(held_flags(&plain), [false; 8], "a batch entry without them");
+    assert_eq!(held_flags(&plain), [None; 8], "a batch entry without them");
 }
 
 /// A held flag the wire does serve is read as strictly as it was when the spec
@@ -417,11 +416,11 @@ async fn a_paid_flag_that_is_no_boolean_is_a_retried_server_error() {
     }
 }
 
-/// The network's `type` is a paid plan's: a basics answer carries none, and the
-/// `String` it has always been reads empty, from a lookup, my_ip, the cache and
-/// a batch entry alike. One that serves it reads it as served.
+/// The network's `type` is a paid plan's: a basics answer carries none, and it
+/// reads absent, never empty, from a lookup, my_ip, the cache and a batch entry
+/// alike. One that serves it reads it as served.
 #[tokio::test]
-async fn an_answer_without_the_networks_type_reads_it_empty() {
+async fn an_answer_without_the_networks_type_reads_it_absent() {
     let mut paid = answer_value("66.249.66.1");
     paid["asn"]["type"] = serde_json::json!("hosting");
     let basics = answer_value("45.83.91.1");
@@ -436,21 +435,21 @@ async fn an_answer_without_the_networks_type_reads_it_empty() {
     let client = stub.client().retries(0).build().expect("build");
 
     let served = client.lookup("66.249.66.1").await.expect("lookup");
-    assert_eq!(served.asn.r#type, "hosting", "a served type reads as served");
+    assert_eq!(served.asn.r#type.as_deref(), Some("hosting"), "a served type reads as served");
     let lookup = client.lookup("45.83.91.1").await.expect("an answer without the type");
-    assert_eq!(lookup.asn.r#type, "", "an absent type reads empty");
+    assert_eq!(lookup.asn.r#type, None, "an absent type reads absent");
     assert_eq!(lookup.asn.name, "M247 Europe SRL", "the rest of the AS reads as served");
     let myip = client.my_ip().await.expect("my_ip without the type");
-    assert_eq!(myip.asn.r#type, "", "my_ip reads it empty");
+    assert_eq!(myip.asn.r#type, None, "my_ip reads it absent");
     let again = client.lookup("45.83.91.1").await.expect("from the cache");
-    assert_eq!(again.asn.r#type, "", "a cached answer reads it empty");
+    assert_eq!(again.asn.r#type, None, "a cached answer reads it absent");
 
     let mut batch =
         client.lookup_batch(["66.249.66.1", "8.8.4.4"], BatchOptions::new().concurrency(1)).await;
     let paid = batch.swap_remove("66.249.66.1").expect("answered").expect("a batch entry");
-    assert_eq!(paid.asn.r#type, "hosting", "a batch entry that serves it");
+    assert_eq!(paid.asn.r#type.as_deref(), Some("hosting"), "a batch entry that serves it");
     let plain = batch.swap_remove("8.8.4.4").expect("answered").expect("a batch entry");
-    assert_eq!(plain.asn.r#type, "", "a batch entry without it");
+    assert_eq!(plain.asn.r#type, None, "a batch entry without it");
 }
 
 /// A network type the wire does serve is read as strictly as it was when the
@@ -493,11 +492,11 @@ async fn a_network_type_that_is_no_string_is_a_retried_server_error() {
 }
 
 /// The address's company and abuse contact are a paid plan's and a free key's
-/// full answers': a basics answer carries neither, and each reads as an object
-/// with every member empty, from a lookup, my_ip, the cache and a batch entry
-/// alike. One that serves them reads as served.
+/// full answers': a basics answer carries neither, and each reads absent, never
+/// an empty object, from a lookup, my_ip, the cache and a batch entry alike. One
+/// that serves them reads as served.
 #[tokio::test]
-async fn an_answer_without_company_or_abuse_reads_them_empty() {
+async fn an_answer_without_company_or_abuse_reads_them_absent() {
     let mut full = answer_value("66.249.66.1");
     full["company"] = serde_json::json!({
         "name": "Google LLC", "domain": "google.com", "type": "business", "country": "US"
@@ -515,14 +514,16 @@ async fn an_answer_without_company_or_abuse_reads_them_empty() {
     let client = stub.client().retries(0).build().expect("build");
 
     let empty = |lookup: &internetdata::Lookup, what: &str| {
-        assert_eq!(*lookup.company, Company::new(String::new(), String::new()), "{what}: company");
-        assert_eq!(*lookup.abuse, AbuseContact::new(String::new()), "{what}: abuse");
+        assert_eq!(lookup.company, None, "{what}: company");
+        assert_eq!(lookup.abuse, None, "{what}: abuse");
     };
     let served = client.lookup("66.249.66.1").await.expect("lookup");
-    assert_eq!(served.company.name, "Google LLC", "a served company reads as served");
-    assert_eq!(served.company.r#type.as_deref(), Some("business"));
-    assert_eq!(served.abuse.email, "network-abuse@google.com", "a served contact too");
-    assert_eq!(served.abuse.name.as_deref(), Some("Abuse"));
+    let company = served.company.as_deref().expect("a served company");
+    assert_eq!(company.name, "Google LLC", "a served company reads as served");
+    assert_eq!(company.r#type.as_deref(), Some("business"));
+    let abuse = served.abuse.as_deref().expect("a served contact");
+    assert_eq!(abuse.email, "network-abuse@google.com", "a served contact too");
+    assert_eq!(abuse.name.as_deref(), Some("Abuse"));
     let lookup = client.lookup("45.83.91.1").await.expect("an answer without them");
     empty(&lookup, "a lookup");
     assert_eq!(lookup.asn.name, "M247 Europe SRL", "the rest of the answer reads as served");
@@ -535,7 +536,8 @@ async fn an_answer_without_company_or_abuse_reads_them_empty() {
     let mut batch =
         client.lookup_batch(["66.249.66.1", "8.8.4.4"], BatchOptions::new().concurrency(1)).await;
     let full = batch.swap_remove("66.249.66.1").expect("answered").expect("a batch entry");
-    assert_eq!(full.company.domain, "google.com", "a batch entry that serves them");
+    let company = full.company.as_deref().expect("a batch entry's company");
+    assert_eq!(company.domain, "google.com", "a batch entry that serves them");
     let plain = batch.swap_remove("8.8.4.4").expect("answered").expect("a batch entry");
     empty(&plain, "a batch entry");
 }
@@ -1418,5 +1420,116 @@ async fn a_seen_day_that_is_no_full_date_is_a_retried_server_error() {
     }
     while let Some(check) = checks.join_next().await {
         check.expect("case");
+    }
+}
+
+fn capped_body(ip: &str) -> String {
+    let mut body = answer_value(ip);
+    body["cap_reached"] = serde_json::json!(true);
+    body.to_string()
+}
+
+/// `my_ip` with a key raises as a lookup does, with the answer as its result,
+/// and the default retries never resend it: a capped answer is no outage.
+#[tokio::test]
+async fn a_capped_my_ip_raises_with_its_answer_and_is_sent_once() {
+    let stub = Stub::start([("/myip".to_owned(), Route::ok(capped_body("45.83.91.1")))]).await;
+    let client = stub.client().build().expect("build");
+
+    let err = client.my_ip().await.expect_err("a capped answer raises");
+
+    assert_eq!(err.kind(), ErrorKind::QuotaExceeded);
+    assert_eq!(err.status(), Some(200));
+    assert!(!err.retryable());
+    assert_eq!(
+        err.message(),
+        "this organization's lookups with every field are used up; this answer has the basics"
+    );
+    let result = err.capped().and_then(|capped| capped.lookup()).expect("the answer");
+    assert_eq!((result.ip.as_str(), result.cap_reached), ("45.83.91.1", Some(true)));
+    assert_eq!(stub.count(), 1, "a capped answer was retried");
+}
+
+/// Callers that miss while a capped address is in flight share its one request,
+/// and each of them raises, not only the one that led it.
+#[tokio::test]
+async fn lookups_sharing_a_capped_request_each_raise() {
+    let ip = "45.83.91.1";
+    let stub = Stub::start_with_delay(
+        [(format!("/{ip}"), Route::ok(capped_body(ip)))],
+        Duration::from_millis(200),
+    )
+    .await;
+    let client = stub.client().build().expect("build");
+
+    let (first, second, batch) = tokio::join!(
+        client.lookup(ip),
+        client.lookup(ip),
+        client.lookup_batch([ip, "10.0.0.1"], BatchOptions::new()),
+    );
+
+    for (what, outcome) in [("first", first), ("second", second)] {
+        let err = outcome.expect_err(what);
+        assert_eq!(err.kind(), ErrorKind::QuotaExceeded, "{what}");
+        assert!(err.capped().and_then(|capped| capped.lookup()).is_some(), "{what}: its answer");
+    }
+    let entry = batch[ip].as_ref().expect_err("the batch's entry raises too");
+    assert_eq!(entry.kind(), ErrorKind::QuotaExceeded);
+    assert!(batch["10.0.0.1"].is_ok(), "the batch still returns its bogon");
+    assert_eq!(stub.count(), 1, "the three callers shared one request");
+}
+
+/// Only `cap_reached: true` raises: false, and no member at all (an answer to a
+/// call with no key), are answers, and so is one still carrying the retired
+/// `trial_expired`, which nothing reads any more.
+#[tokio::test]
+async fn only_cap_reached_true_raises() {
+    let cases = [
+        ("false", serde_json::json!({"cap_reached": false})),
+        ("absent", serde_json::json!({})),
+        ("a retired trial_expired", serde_json::json!({"trial_expired": true})),
+    ];
+    for (what, extra) in cases {
+        let ip = "45.83.91.1";
+        let mut body = answer_value(ip);
+        body.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+        let stub = Stub::start([(format!("/{ip}"), Route::ok(body.to_string()))]).await;
+        let client = stub.client().build().expect("build");
+
+        let result = client.lookup(ip).await.unwrap_or_else(|e| panic!("{what}: {e}"));
+
+        assert_eq!(result.ip, ip, "{what}");
+    }
+}
+
+/// An AS and a domain raise as an address does, carrying their own answer's type.
+#[tokio::test]
+async fn a_capped_as_and_domain_carry_their_own_answers() {
+    let corpus = support::corpus::load();
+    for case in corpus.lookup.iter().filter(|case| case.call != "lookup") {
+        if case.expect.raises.is_none() {
+            continue;
+        }
+        let target = match &case.target {
+            serde_json::Value::String(target) => target.clone(),
+            other => other.to_string(),
+        };
+        let path = if case.call == "lookupAsn" { "/asn/" } else { "/domain/" };
+        let stub =
+            Stub::start([(format!("{path}{target}"), Route::ok(case.body.to_string()))]).await;
+        let client = stub.client().build().expect("build");
+
+        let err = if case.call == "lookupAsn" {
+            client.lookup_asn(target.parse().expect("an AS number")).await.map(drop)
+        } else {
+            client.lookup_domain(&target).await.map(drop)
+        }
+        .expect_err(&case.name);
+
+        let capped = err.capped().expect("its answer");
+        assert!(capped.lookup().is_none(), "{}: not an address's answer", case.name);
+        assert_eq!(capped.asn().is_some(), case.call == "lookupAsn", "{}", case.name);
+        assert_eq!(capped.domain().is_some(), case.call == "lookupDomain", "{}", case.name);
+        assert_eq!(stub.count(), 1, "{}: a capped answer was retried", case.name);
     }
 }

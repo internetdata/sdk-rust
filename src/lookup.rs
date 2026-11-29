@@ -1,115 +1,60 @@
 use std::ops::Deref;
 
-use serde::de::Error as _;
-use serde::{Deserialize, Deserializer};
+use serde::Deserialize;
 
+use crate::error::{CappedAnswer, Error};
 use crate::models::LookupResponse;
 
 /// What a lookup answers.
 ///
-/// An `Option` member is one your plan does not include. It never means "we
-/// could not check", so `None` and `Some(false)` are genuinely different
-/// answers: `None` is "not in your plan", `Some(false)` is "checked, and no".
-/// This is the single most important semantic in the library, and it is why
-/// every member a plan can leave out is an `Option`, the paid ones inside a
-/// shared object too (`location.city`, `asn.rpki_status`).
+/// An `Option` member is one your plan does not include, or one the answer
+/// leaves out because your key's allowance is used up. It never means "we could
+/// not check", so `None` and `Some(false)` are genuinely different answers:
+/// `None` is "not in this answer", `Some(false)` is "checked, and no". This is
+/// the single most important semantic in the library, and it is why every
+/// member an answer can leave out is an `Option`, the paid ones inside a shared
+/// object too (`location.city`, `asn.type`).
 ///
-/// Eight flags are the exception, kept `bool` for the type they have always
-/// had: `is_bot`, `is_carrier`, `is_satellite`, `is_ssh`, `is_smtp`, `is_web`,
-/// `is_dns_resolver` and `is_bittorrent`. They are a paid plan's or a free
-/// key's full answers', and an answer that leaves one out, the basics a lookup
-/// with no key gets, reads `false`. The detail beside each (`result.bot`,
-/// `result.carrier`) tells the two apart: `None` where the answer lacks the
-/// flag, present where it is served. So is the AS's `type`, a `String` that
-/// reads `""` when the answer leaves it out. So are the address's `company` and
-/// `abuse`, which read as an object with every member empty (`company.name`,
-/// `company.domain` and `abuse.email` are `""`): the basics carry neither. One
-/// that is served reads as served, and one that is `null`, no object or
+/// That holds for the eight flags `is_bot`, `is_carrier`, `is_satellite`,
+/// `is_ssh`, `is_smtp`, `is_web`, `is_dns_resolver` and `is_bittorrent`, for the
+/// AS's `type`, and for the address's `company` and `abuse`: each is `None` when
+/// the answer leaves it out, which the basics a lookup with no key gets do.
+/// One that is served is read as served, and one that is `null`, no object or
 /// missing its own `name` and `domain` (the company) or `email` (the contact)
-/// fails the call. The next major makes them `Option`s.
+/// fails the call.
 ///
 /// A detail object that is present but empty means the flag above it is false.
 /// A populated one always carries every one of its keys, empty values included.
+///
+/// An answer that carries `cap_reached: true` is never handed back as a
+/// `Lookup`: the call fails with [`Error::Capped`], whose result is the answer.
 ///
 /// The wire answer's fields are reachable straight off a `Lookup` through
 /// [`Deref`], so `result.is_tor` and `result.location` read as if they were its
 /// own, and [`Lookup::answer`] is the untouched wire object. `result.is_bogon`
 /// is true for an answer computed locally, which happens for a bogon and only
 /// for a bogon.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(transparent)]
 pub struct Lookup {
-    /// The answer as it was served, with the wire's own optionality intact but
-    /// for the eight flags, `asn.type`, `company` and `abuse` above, which read
-    /// `false`, `""` and an empty object when it left one out.
+    /// The answer as it was served, with the wire's own optionality intact.
     pub answer: LookupResponse,
 }
 
 impl Lookup {
-    pub(crate) fn served(answer: LookupResponse) -> Self {
-        Self { answer }
-    }
-}
-
-/// The members a paid plan or a free key's full answers serve and the basics
-/// do not, held at the type they have always had until the next major, as JSON
-/// pointers into the wire answer: the eight flags the generator's `HELD_FLAGS`
-/// names, the AS's type, and the objects its `HELD_OBJECTS` names, which it
-/// holds beside them.
-pub(crate) const HELD: [&str; 11] = [
-    "/is_bot",
-    "/is_carrier",
-    "/is_satellite",
-    "/is_ssh",
-    "/is_smtp",
-    "/is_web",
-    "/is_dns_resolver",
-    "/is_bittorrent",
-    "/asn/type",
-    "/company",
-    "/abuse",
-];
-
-/// A [`Lookup`] and which held members its wire answer left out. The public
-/// value reads those `false`, `""` or empty; the middleware reads them as absent,
-/// which is what makes a condition on one report the plan gap instead of
-/// never matching quietly. It is what the cache and the requests in flight
-/// hold, so a cached answer keeps what the wire said.
-#[derive(Debug, Clone, PartialEq)]
-pub(crate) struct Served {
-    pub(crate) lookup: Lookup,
-    pub(crate) absent: Vec<&'static str>,
-}
-
-impl Served {
-    /// An answer computed here, which carries every member.
-    pub(crate) fn whole(lookup: Lookup) -> Self {
-        Self { lookup, absent: Vec::new() }
-    }
-
-    pub(crate) fn from_value(wire: serde_json::Value) -> Result<Self, serde_json::Error> {
-        let absent = HELD.into_iter().filter(|member| wire.pointer(member).is_none()).collect();
-        let answer = serde_json::from_value::<LookupResponse>(wire)?;
-        Ok(Self { lookup: Lookup::served(answer), absent })
-    }
-
-    /// The answer as the wire served it: JSON that leaves out each held member
-    /// the wire left out.
-    pub(crate) fn wire(&self) -> serde_json::Value {
-        let mut wire = serde_json::to_value(&self.lookup.answer).unwrap_or(serde_json::Value::Null);
-        for path in &self.absent {
-            let Some((parent, member)) = path.rsplit_once('/') else { continue };
-            if let Some(members) = wire.pointer_mut(parent).and_then(|at| at.as_object_mut()) {
-                members.remove(member);
-            }
+    /// This answer, or [`Error::Capped`] carrying it when it has the basics
+    /// because the key's allowance is used up.
+    pub(crate) fn raised(self) -> Result<Self, Error> {
+        if self.answer.cap_reached == Some(true) {
+            return Err(Error::capped_answer(CappedAnswer::Lookup(self)));
         }
-        wire
+        Ok(self)
     }
-}
 
-impl<'de> Deserialize<'de> for Served {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let wire = serde_json::Value::deserialize(deserializer)?;
-        Self::from_value(wire).map_err(D::Error::custom)
+    /// The answer as the wire served it: JSON that leaves out each member the
+    /// wire left out, which is what a condition is matched against.
+    pub(crate) fn wire(&self) -> serde_json::Value {
+        serde_json::to_value(&self.answer).unwrap_or(serde_json::Value::Null)
     }
 }
 

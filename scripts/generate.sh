@@ -73,40 +73,6 @@ SELECTED="${SELECTED}:BotDetail:UserAgentVerdict"
 rm -rf .gen
 mkdir -p .gen/spec
 
-# The generator reads a copy of the pinned spec with two of its changes held
-# back until a major, so a minor changes no public type: every `asn` stays the
-# i32 it has been, not the i64 that `format: int64` asks for, and the AS's
-# `country` and `rpki_status` stay Option<String>, as they were while the spec
-# left them optional. The API serves both members on every answer, and no AS it
-# serves is past i32. The pin itself stays the published document. Either edit
-# finding nothing to change stops the script, rather than reaching the release
-# unnoticed.
-#
-# The eight flags spec 2026.11.26 stopped requiring (Unlimited no longer serves
-# them) stay the plain `bool` they have been, so a caller reads what it read
-# before: the generator reads them as required again, and one the wire leaves
-# out defaults to false below, while a served one that is no boolean still
-# fails the call. src/lookup.rs keeps which ones the wire left out, for the
-# middleware. The next major types them `Option<bool>`.
-#
-# The AS's `type` (spec 2026.11.26: Unlimited no longer serves it) stays the
-# plain String it has been the same way: required again for the generator, and
-# one the wire leaves out reads "" below, while a served one that is no string
-# still fails the call. The next major types it `Option<String>`.
-HELD_FLAGS="is_bot is_carrier is_satellite is_ssh is_smtp is_web is_dns_resolver is_bittorrent"
-export HELD_FLAGS
-
-# The address's `company` and `abuse` (spec 2026.11.28: the answer without a key
-# or past a free key's full answers carries neither) stay the plain objects
-# they have been, the same way: required again for the generator, and one the
-# wire leaves out reads as an empty object of its type (every required member
-# empty, as the local bogon answer's are), while a served one that is null or
-# no object still fails the call, and a served object is checked for its own
-# required members (the company's `name` and `domain`, the contact's `email`).
-# The next major types them `Option<Box<..>>`.
-HELD_OBJECTS="company abuse"
-export HELD_OBJECTS
-
 # The seen days below (spec 2026.11.23) stay the String they have been rather
 # than the chrono::NaiveDate their `format: date` asks for; each still reads
 # through src/dates.rs, which refuses a value that is not a full-date (below).
@@ -120,27 +86,6 @@ SEEN_DAYS="${SEEN_DAYS} SmtpDetail.first_seen SmtpDetail.last_seen SshDetail.fir
 SEEN_DAYS="${SEEN_DAYS} WebDetail.first_seen WebDetail.last_seen"
 export SEEN_DAYS
 perl -0777 -pe '
-    $n = s/(\n {8}asn:\n {10}type: integer\n) {10}format: int64\n/$1/g;
-    die "no int64 asn member to hold back\n" unless $n;
-    s{(\n    LookupResponse:\n.*?\n      required:\n)((?: {8}- \w+\n)*)}{
-        my ($head, $list) = ($1, $2);
-        for my $flag (split " ", $ENV{HELD_FLAGS}) {
-            die "the spec requires $flag again: stop holding it\n" if $list =~ /^ {8}- \Q$flag\E$/m;
-            $list .= "        - $flag\n";
-        }
-        for my $object (split " ", $ENV{HELD_OBJECTS}) {
-            die "the spec requires $object again: stop holding it\n" if $list =~ /^ {8}- \Q$object\E$/m;
-            $list .= "        - $object\n";
-        }
-        $head . $list;
-    }se or die "LookupResponse has no required list to hold the flags in\n";
-    s{(\n    Asn:\n.*?\n      required:\n(?: {8}- \w+\n)*?) {8}- country\n {8}- rpki_status\n}{
-        my $list = $1;
-        die "the spec requires the AS type again: stop holding it\n" if $list =~ /^ {8}- type$/m;
-        $list =~ s/^( {8}- domain\n)/$1        - type\n/m
-            or die "the AS requires no domain to hold its type after\n";
-        $list;
-    }se or die "the AS no longer requires country and rpki_status\n";
     for my $day (split " ", $ENV{SEEN_DAYS}) {
         my ($schema, $member) = split /\./, $day;
         s{(\n    \Q$schema\E:\n(?: {6}.*\n|\n)*? {8}\Q$member\E:\n {10}type: string\n) {10}format: date\n}{$1}
@@ -169,46 +114,29 @@ cp -R .gen/src/models src/generated/models
 
 rm -rf .gen
 
-# A member the spec makes required becomes a parameter of the generated
-# `new()`, so a minor that adds one would break every call to it. `is_bot`
-# (spec 2026.11.21) is read as required, so an answer without it still fails
-# the call, while `LookupResponse::new` keeps the arguments it had and starts
-# it at false. A member named here that the generator stops passing to `new()`
-# stops the script.
-for member in is_bot; do
+# The members an answer can leave out and a present `null` still fails: the
+# eight flags, the AS's `type`, and the address's `company` and `abuse`. serde
+# reads `Option<T>` as `None` for a missing member AND for `null`, which would
+# take a null the spec allows none of; `src/present.rs` reads a member that is
+# there as a `T` and leaves a missing one `None`. A member that the generator
+# stops emitting in the shape below stops the script.
+for member in is_bot is_carrier is_satellite is_ssh is_smtp is_web is_dns_resolver is_bittorrent; do
     MEMBER="$member" perl -0777 -pi -e '
         my $m = $ENV{MEMBER};
-        s/(pub fn new\([^)]*?)\s*\b$m: bool,([^)]*\) -> LookupResponse \{\s*LookupResponse \{[^}]*?)\b$m,/$1$2$m: false,/s
-            or die "LookupResponse::new no longer takes $m: teach this script its shape\n";
+        s/(#\[serde\(rename = "$m")(, skip_serializing_if = "Option::is_none"\)\]\s+pub $m: Option<bool>,)/$1, default, deserialize_with = "crate::present::not_null"$2/
+            or die "LookupResponse.$m is no optional bool member: teach this script its shape\n";
     ' src/generated/models/lookup_response.rs
 done
-
-# A held flag the wire leaves out reads false. A member named here that the
-# generator stops emitting as a plain `bool` stops the script.
-for member in $HELD_FLAGS; do
-    MEMBER="$member" perl -0777 -pi -e '
-        my $m = $ENV{MEMBER};
-        s/(#\[serde\(rename = "$m")(\)\]\s+pub $m: bool,)/$1, default$2/
-            or die "LookupResponse.$m is no plain bool member: teach this script its shape\n";
+for member in company:Company abuse:AbuseContact; do
+    MEMBER="${member%%:*}" MODEL="${member##*:}" perl -0777 -pi -e '
+        my ($m, $t) = @ENV{qw(MEMBER MODEL)};
+        s/(#\[serde\(rename = "$m")(, skip_serializing_if = "Option::is_none"\)\]\s+pub $m: Option<Box<models::$t>>,)/$1, default, deserialize_with = "crate::present::not_null"$2/
+            or die "LookupResponse.$m is no optional boxed object member: teach this script its shape\n";
     ' src/generated/models/lookup_response.rs
 done
-
-# A held object the wire leaves out reads as the empty object of its type. A
-# member that the generator stops emitting as a plain boxed model stops the
-# script.
-for member in $HELD_OBJECTS; do
-    MEMBER="$member" perl -0777 -pi -e '
-        my $m = $ENV{MEMBER};
-        s/(#\[serde\(rename = "$m")(\)\]\s+pub $m: Box<models::\w+>,)/$1, default$2/
-            or die "LookupResponse.$m is no plain boxed object member: teach this script its shape\n";
-    ' src/generated/models/lookup_response.rs
-done
-
-# The held AS type the wire leaves out reads "". A member that the generator
-# stops emitting as a plain `String` stops the script.
 perl -0777 -pi -e '
-    s/(#\[serde\(rename = "type")(\)\]\s+pub r#type: String,)/$1, default$2/
-        or die "Asn.type is no plain String member: teach this script its shape\n";
+    s/(#\[serde\(rename = "type")(, skip_serializing_if = "Option::is_none"\)\]\s+pub r#type: Option<String>,)/$1, default, deserialize_with = "crate::present::not_null"$2/
+        or die "Asn.type is no optional String member: teach this script its shape\n";
 ' src/generated/models/asn.rs
 
 # Every date member reads through src/dates.rs, which takes only the form the

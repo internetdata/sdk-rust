@@ -12,9 +12,9 @@ use serde::Deserialize;
 use crate::bogon::{bogon_lookup, is_bogon, unmapped};
 use crate::database::DatabaseApi;
 use crate::entitlement::Entitlement;
-use crate::error::{Error, ErrorKind};
+use crate::error::{CappedAnswer, Error, ErrorKind};
 use crate::flight::{Flights, restate};
-use crate::lookup::{Lookup, Served};
+use crate::lookup::Lookup;
 use crate::models::DomainLookupResponse;
 use crate::models::{AsnLookupResponse, BatchLookupError, BatchLookupRequest};
 use crate::oauth::{OauthApi, OauthError, authorization_server};
@@ -25,10 +25,10 @@ pub const DEFAULT_BASE_URL: &str = "https://api.internetdata.io";
 
 const DEFAULT_CACHE_CAPACITY: u64 = 10_000;
 const DEFAULT_CACHE_TTL: Duration = Duration::from_secs(60 * 60);
-/// The longest an answer marked `trial_expired` or `cap_reached` is cached. A
-/// plan change or a raised cap ends what it says, so the client's TTL would
-/// keep serving it long after; not caching it at all would send every repeat of
-/// a busy address to the API.
+/// The longest an answer marked `cap_reached` is cached. A plan change or a
+/// raised cap ends what it says, so the client's TTL would keep serving it long
+/// after; not caching it at all would send every repeat of a busy address to the
+/// API. Each hit raises again.
 const REDUCED_ANSWER_TTL: Duration = Duration::from_secs(60);
 const DEFAULT_CONCURRENCY: usize = 8;
 const DEFAULT_RETRIES: u32 = 2;
@@ -66,7 +66,7 @@ pub struct Client(Arc<Inner>);
 #[derive(Debug)]
 struct Inner {
     transport: Transport,
-    cache: Option<Cache<String, Served>>,
+    cache: Option<Cache<String, Lookup>>,
     /// The addresses with a request in flight, shared by a lookup and a batch.
     /// Only a client that caches shares them: without a cache every lookup is
     /// served, as [`ClientBuilder::no_cache`] promises.
@@ -108,6 +108,12 @@ impl Client {
     /// With [`LookupOptions::user_agent`], the answer is cached and shared on
     /// the address and that agent together: apart from the address's plain
     /// answer and from another agent's. A bogon's answer carries no `user_agent`.
+    ///
+    /// An answer with `cap_reached: true`, the basics a key gets once its
+    /// organization's lookups with every field are used up, fails the call as
+    /// [`Error::Capped`]: never retried, cached for a minute at most and raised
+    /// again by each hit, carrying the answer. A bogon and a lookup with no key
+    /// never raise it.
     pub async fn lookup(&self, ip: &str) -> Result<Lookup, Error> {
         self.lookup_with(ip, LookupOptions::new()).await
     }
@@ -117,16 +123,12 @@ impl Client {
     /// and agent takes that request's answer, sent under the options of the call
     /// that led it.
     pub async fn lookup_with(&self, ip: &str, opts: LookupOptions) -> Result<Lookup, Error> {
-        self.lookup_served(ip, opts).await.map(|served| served.lookup)
+        self.lookup_answer(ip, opts).await?.raised()
     }
 
-    /// [`Client::lookup_with`], with which held flags the wire left out beside
-    /// the answer, for the middleware.
-    pub(crate) async fn lookup_served(
-        &self,
-        ip: &str,
-        opts: LookupOptions,
-    ) -> Result<Served, Error> {
+    /// [`Client::lookup_with`], handing a capped answer back as an answer: what
+    /// the cache and the requests in flight hold, and what a batch raises per entry.
+    async fn lookup_answer(&self, ip: &str, opts: LookupOptions) -> Result<Lookup, Error> {
         let timeout = self.call_timeout(opts.timeout)?;
         let retries = opts.retries.unwrap_or(self.0.retries);
         if ip.parse::<IpAddr>().is_err() {
@@ -138,7 +140,7 @@ impl Client {
         let carried = unmapped(ip);
         let ip: &str = &carried;
         if is_bogon(ip) {
-            return Ok(Served::whole(bogon_lookup(ip)));
+            return Ok(bogon_lookup(ip));
         }
         let agent = opts.agent();
         let Some(cache) = &self.0.cache else {
@@ -182,7 +184,7 @@ impl Client {
         agent: Option<&str>,
         retries: u32,
         timeout: Duration,
-    ) -> Result<Served, Error> {
+    ) -> Result<Lookup, Error> {
         let path = format!("/{}", encode_path_segment(ip));
         let query = agent_query(agent);
         with_retry(retries, || self.0.transport.get_json(&path, &query, timeout)).await
@@ -198,6 +200,8 @@ impl Client {
     /// Deliberately NOT cached. The cache is keyed by address, and which
     /// address this is IS the question: a machine that moves between networks
     /// would otherwise be told where it used to be.
+    ///
+    /// With a key, a capped answer raises [`Error::Capped`] as [`Client::lookup`]'s does.
     pub async fn my_ip(&self) -> Result<Lookup, Error> {
         self.my_ip_with(LookupOptions::new()).await
     }
@@ -207,11 +211,11 @@ impl Client {
     pub async fn my_ip_with(&self, opts: LookupOptions) -> Result<Lookup, Error> {
         let timeout = self.call_timeout(opts.timeout)?;
         let query = agent_query(opts.agent());
-        let served: Served = with_retry(opts.retries.unwrap_or(self.0.retries), || {
+        let answer: Lookup = with_retry(opts.retries.unwrap_or(self.0.retries), || {
             self.0.transport.get_json("/myip", &query, timeout)
         })
         .await?;
-        Ok(served.lookup)
+        answer.raised()
     }
 
     /// What this client's key is entitled to, and how much of it has been used.
@@ -260,7 +264,9 @@ impl Client {
     /// rather than positional, so duplicates in the input collapse to a single
     /// entry and the caller never has to line two lists up. Keys are in the
     /// order the addresses were first seen. An address that fails carries its
-    /// error as its value, so one bad entry cannot lose the rest of the answers:
+    /// error as its value, so one bad entry cannot lose the rest of the answers,
+    /// and a capped entry (`cap_reached: true`) is [`Error::Capped`], the batch
+    /// still returning:
     /// the API reports a per-entry failure with the status the single lookup
     /// would have answered, and a chunk that fails as a whole marks every
     /// address in it. `POST /batch` needs a paid plan: without a key every
@@ -308,13 +314,13 @@ impl Client {
         }
         let timeout = opts.timeout.unwrap_or(self.0.timeout);
 
-        let mut answers: HashMap<String, Result<Served, Error>> =
+        let mut answers: HashMap<String, Result<Lookup, Error>> =
             HashMap::with_capacity(unique.len());
         let mut pending: Vec<String> = Vec::new();
         for ip in &unique {
             let address = &pairs[ip].ip;
             if is_bogon(address) {
-                answers.insert(ip.clone(), Ok(Served::whole(bogon_lookup(address))));
+                answers.insert(ip.clone(), Ok(bogon_lookup(address)));
                 continue;
             }
             if let Some(cache) = &self.0.cache {
@@ -380,7 +386,7 @@ impl Client {
                         timeout: Some(timeout),
                         user_agent: pair.agent.clone(),
                     };
-                    self.lookup_served(&pair.ip, opts).await
+                    self.lookup_answer(&pair.ip, opts).await
                 }
             };
             answers.insert(ip, answer);
@@ -403,7 +409,7 @@ impl Client {
                 } else {
                     restate(answers.get(wire).expect("every address is answered"))
                 };
-                (ip, answer.map(|served| served.lookup))
+                (ip, answer.and_then(Lookup::raised))
             })
             .collect()
     }
@@ -419,7 +425,7 @@ impl Client {
         chunk: Vec<Pair>,
         retries: u32,
         timeout: Duration,
-    ) -> Vec<(String, Result<Served, Error>)> {
+    ) -> Vec<(String, Result<Lookup, Error>)> {
         let agents: HashMap<String, String> =
             chunk.iter().filter_map(|pair| Some((pair.ip.clone(), pair.agent.clone()?))).collect();
         let request = BatchLookupRequest {
@@ -438,12 +444,12 @@ impl Client {
         let mut out = Vec::with_capacity(chunk.len());
         for Pair { key, ip, .. } in chunk {
             let answer = if let Some(served) = body.results.remove(&ip) {
-                match Served::from_value(served) {
-                    Ok(served) => {
+                match serde_json::from_value::<Lookup>(served) {
+                    Ok(answer) => {
                         if let Some(cache) = &self.0.cache {
-                            cache.insert(key.clone(), served.clone()).await;
+                            cache.insert(key.clone(), answer.clone()).await;
                         }
-                        Ok(served)
+                        Ok(answer)
                     }
                     Err(err) => Err(unreadable_entry(&ip, &err)),
                 }
@@ -472,6 +478,9 @@ impl Client {
     ///
     /// Sent as given and never cached: the cache is keyed by address, and an AS
     /// answer has none. Nor is it batched, so many AS numbers are many calls.
+    ///
+    /// A capped answer (`cap_reached: true`) fails the call as [`Error::Capped`],
+    /// carrying it as [`CappedAnswer::Asn`].
     pub async fn lookup_asn(&self, asn: u32) -> Result<AsnLookupResponse, Error> {
         self.lookup_asn_with(asn, LookupOptions::new()).await
     }
@@ -488,17 +497,23 @@ impl Client {
             return Err(Error::Config("lookup_asn takes no user agent".to_owned()));
         }
         let path = format!("/asn/{asn}");
-        with_retry(opts.retries.unwrap_or(self.0.retries), || {
+        let answer: AsnLookupResponse = with_retry(opts.retries.unwrap_or(self.0.retries), || {
             self.0.transport.get_json(&path, &[], timeout)
         })
-        .await
+        .await?;
+        match answer.cap_reached {
+            Some(true) => Err(Error::capped_answer(CappedAnswer::Asn(answer))),
+            _ => Ok(answer),
+        }
     }
 
     /// What every database says about one domain.
     ///
     /// Sent as given, escaped into the path: the API reads it lowercase and in
     /// punycode, and refuses what it cannot read as a bad request. Never cached,
-    /// and not batched, as [`Client::lookup_asn`] is not.
+    /// and not batched, as [`Client::lookup_asn`] is not. A capped answer
+    /// (`cap_reached: true`) fails the call as [`Error::Capped`], carrying it as
+    /// [`CappedAnswer::Domain`].
     pub async fn lookup_domain(&self, domain: &str) -> Result<DomainLookupResponse, Error> {
         self.lookup_domain_with(domain, LookupOptions::new()).await
     }
@@ -516,10 +531,15 @@ impl Client {
             return Err(Error::Config("lookup_domain takes no user agent".to_owned()));
         }
         let path = format!("/domain/{}", encode_path_segment(domain));
-        with_retry(opts.retries.unwrap_or(self.0.retries), || {
-            self.0.transport.get_json(&path, &[], timeout)
-        })
-        .await
+        let answer: DomainLookupResponse =
+            with_retry(opts.retries.unwrap_or(self.0.retries), || {
+                self.0.transport.get_json(&path, &[], timeout)
+            })
+            .await?;
+        match answer.cap_reached {
+            Some(true) => Err(Error::capped_answer(CappedAnswer::Domain(answer))),
+            _ => Ok(answer),
+        }
     }
 
     /// Whether an address is answered locally rather than served. Exposed here
@@ -977,8 +997,7 @@ impl Retry for OauthError {
 }
 
 /// How long a cached answer lives: the client's TTL, or [`REDUCED_ANSWER_TTL`]
-/// when that is shorter and the answer is marked `trial_expired` or
-/// `cap_reached`. One policy for the cache, so a batch's entries live as a
+/// when that is shorter and the answer is marked `cap_reached`. One policy for the cache, so a batch's entries live as a
 /// lookup's do.
 struct AnswerLife {
     ttl: Duration,
@@ -987,16 +1006,14 @@ struct AnswerLife {
 }
 
 impl AnswerLife {
-    fn of(&self, answer: &Served) -> Duration {
-        let answer = &answer.lookup;
-        let reduced = answer.trial_expired == Some(true) || answer.cap_reached == Some(true);
-        if reduced { self.ttl.min(REDUCED_ANSWER_TTL) } else { self.ttl }
+    fn of(&self, answer: &Lookup) -> Duration {
+        if answer.cap_reached == Some(true) { self.ttl.min(REDUCED_ANSWER_TTL) } else { self.ttl }
     }
 }
 
-impl moka::Expiry<String, Served> for AnswerLife {
+impl moka::Expiry<String, Lookup> for AnswerLife {
     #[cfg_attr(not(test), allow(unused_variables))]
-    fn expire_after_create(&self, ip: &String, answer: &Served, at: Instant) -> Option<Duration> {
+    fn expire_after_create(&self, ip: &String, answer: &Lookup, at: Instant) -> Option<Duration> {
         let life = self.of(answer);
         #[cfg(test)]
         self.expiries.lock().unwrap().insert(ip.clone(), at + life);
@@ -1008,7 +1025,7 @@ impl moka::Expiry<String, Served> for AnswerLife {
     fn expire_after_update(
         &self,
         ip: &String,
-        answer: &Served,
+        answer: &Lookup,
         at: Instant,
         _remaining: Option<Duration>,
     ) -> Option<Duration> {

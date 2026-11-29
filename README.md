@@ -18,7 +18,7 @@ Requires Rust 1.85 or newer. Everything is `async` and runs on tokio.
 
 ## Usage
 
-**No API key needed to try it.** A lookup with no key answers the basics: the Tor and relay flags, `is_anycast`, `location` to the country, `asn` without its `type`, and `hostname`. The address's `company` and its `abuse` contact are not in the basics: they come with a free key's full answers or a paid plan. A free key answers more: every field on its organization's first lookups each UTC day, then the basics.
+**No API key needed to try it.** A lookup with no key answers the basics: the Tor and relay flags, `is_anycast`, `location` to the country, `asn` without its `type`, and `hostname`. The address's `company` and its `abuse` contact are not in the basics: they come with a free key's full answers or a paid plan. A free key answers more: every field on its organization's first lookups each UTC day, then the basics, which raise `quota_exceeded` ([Errors](#errors)).
 
 ```rust
 use internetdata::Client;
@@ -218,13 +218,19 @@ use internetdata::ErrorKind;
 
 match client.lookup("146.70.116.130").await {
     Ok(result) => println!("{}", result.location.country),
-    Err(err) => println!("{} {}", err.kind(), err.retryable()),
+    Err(err) => match err.capped().and_then(|capped| capped.lookup()) {
+        // This organization's lookups with every field are used up: the answer has the basics.
+        Some(result) => println!("{} (the basics)", result.location.country),
+        None => println!("{} {}", err.kind(), err.retryable()),
+    },
 }
 ```
 
 `kind()` is one of `BadRequest`, `Unauthorized`, `Forbidden`, `RateLimited`, `QuotaExceeded`, `ServerError`, `Network` or `Io`, the last of which is a database transfer that could not be written or that ended early. `message()` carries the API's own reason, such as `invalid API key` from a lookup or `NOT_LICENSED` from a database call.
 
-Note that `RateLimited` and `QuotaExceeded` both arrive as HTTP 429 and are not the same thing. A rate limit carries `Retry-After`, and retrying after it works; one without it is `QuotaExceeded`. The library retries rate limits for you, but never `QuotaExceeded`. The API itself always sends `Retry-After` with a 429, so that one comes from something in between, such as a proxy; a paid key past its overage cap gets `cap_reached` instead.
+A key whose organization has used up its lookups with every field (a free key's for the UTC day, a paid key's quota or overage cap) is answered the basics with `cap_reached: true`, and that answer fails the call as `Error::Capped`: `kind()` is `QuotaExceeded`, `status()` is 200, `retryable()` is false and `message()` says `this organization's lookups with every field are used up; this answer has the basics`. Catching it is the way to carry on, since it holds the answer: `capped()` returns it as the call's own type, `lookup()` for an address (`lookup`, `my_ip` and each entry of a batch), `asn()` for `lookup_asn` and `domain()` for `lookup_domain`. No setting turns it off. A batch holds it as that address's value, and the rest of the batch is answered. A private address and a lookup with no key never raise it, and a capped answer is cached for a minute at most, raising each time.
+
+Note that `RateLimited` and `QuotaExceeded` both arrive as HTTP 429 and are not the same thing. A rate limit carries `Retry-After`, and retrying after it works; one without it is `QuotaExceeded`. The library retries rate limits for you, but never `QuotaExceeded`. The API itself always sends `Retry-After` with a 429, so that one comes from something in between, such as a proxy; a key past its organization's allowance gets the capped answer above instead.
 
 ### Database downloads
 
@@ -385,7 +391,7 @@ Each redirect URI must be https on a public host name, or http on a loopback add
 `rustls` is the default, so the crate builds with no system libraries at all. If you would rather link the platform's TLS, or you already depend on `reqwest` with its own defaults and want one backend rather than two:
 
 ```toml
-internetdata = { version = "3", default-features = false, features = ["native-tls"] }
+internetdata = { version = "4", default-features = false, features = ["native-tls"] }
 ```
 
 ### Calling from synchronous code
@@ -400,17 +406,16 @@ let result = runtime.block_on(client.lookup("146.70.116.130"))?;
 
 ### Absent is not false
 
-The basics leave out `is_vpn`, `is_hosting`, `is_cdn`, the four proxy flags, `is_bot` and the carrier, satellite and service flags, the detail behind every flag but Tor's and relay's, `company`, `abuse`, `user_agent`, and the paid members of the shared objects, `location.city` and `asn.type` among them; a free-plan key's answer carries `trial_expired`, true once its organization's full answers for the UTC day are used and the answer has the basics. A paid key's carries `cap_reached`, true once its organization's overage cap is reached, when the answer has the basics and isn't billed. Every member a plan can leave out is an `Option`, because your key decides which of them the API sends, except the eight flags `is_bot`, `is_carrier`, `is_satellite`, `is_ssh`, `is_smtp`, `is_web`, `is_dns_resolver` and `is_bittorrent`, which stay `bool` and read `false` when the answer leaves them out, `asn.type`, which stays a `String` and reads empty, and `company` and `abuse`, which stay the objects they are and read with every member empty (`company.name`, `company.domain` and `abuse.email` are `""`); the next major makes all eleven `Option`s. A `company` or `abuse` the answer does serve is read as served, and one that is `null` or missing its own `name` and `domain`, or `email`, fails the call. `None` means "not in your plan", which is not the same answer as `Some(false)`, which means "checked, and no".
+The basics leave out `is_vpn`, `is_hosting`, `is_cdn`, the four proxy flags, `is_bot` and the carrier, satellite and service flags, the detail behind every flag but Tor's and relay's, `company`, `abuse`, `user_agent`, and the paid members of the shared objects, `location.city` and `asn.type` among them. Every answer to a key carries `cap_reached`, `false` while the answer has every field. Every member an answer can leave out is an `Option`, because your key decides which of them the API sends: the eight flags `is_bot`, `is_carrier`, `is_satellite`, `is_ssh`, `is_smtp`, `is_web`, `is_dns_resolver` and `is_bittorrent`, `asn.type`, `company` and `abuse` included. `None` means "not in this answer", which is not the same answer as `Some(false)`, which means "checked, and no". A member the answer does serve is read as served, and a `company` or `abuse` that is `null` or missing its own `name` and `domain`, or `email`, fails the call.
 
 ```rust
 result.is_hosting.unwrap_or(false);   // when you only want the flag
 result.is_hosting.is_none();          // in the basics: not served
-result.bot.is_none();                 // in the basics: not served, whatever is_bot reads
-result.asn.r#type.is_empty();         // in the basics: not served
-result.company.name.is_empty();       // in the basics: no company, reads empty
-result.abuse.email.is_empty();        // in the basics: no abuse contact, reads empty
-result.trial_expired == Some(true);   // a free key's full answers for the day are used
-result.cap_reached == Some(true);     // a paid key is past its overage cap
+result.is_bot.is_none();              // in the basics: not served, nor are the flags beside it
+result.bot.is_none();                 // in the basics: not served
+result.asn.r#type.is_none();          // in the basics: not served
+result.company.is_none();             // in the basics: no company
+result.abuse.is_none();               // in the basics: no abuse contact
 ```
 
 ## Other Libraries

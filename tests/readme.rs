@@ -107,7 +107,10 @@ async fn lookup_snippets() -> Result<(), Box<dyn std::error::Error>> {
 
     match client.lookup("146.70.116.130").await {
         Ok(result) => println!("{}", result.location.country),
-        Err(err) => println!("{} {}", err.kind(), err.retryable()),
+        Err(err) => match err.capped().and_then(|capped| capped.lookup()) {
+            Some(result) => println!("{} (the basics)", result.location.country),
+            None => println!("{} {}", err.kind(), err.retryable()),
+        },
     }
     let _ = [
         ErrorKind::BadRequest,
@@ -122,12 +125,11 @@ async fn lookup_snippets() -> Result<(), Box<dyn std::error::Error>> {
 
     result.is_hosting.unwrap_or(false);
     result.is_hosting.is_none();
+    result.is_bot.is_none();
     result.bot.is_none();
-    result.asn.r#type.is_empty();
-    result.company.name.is_empty();
-    result.abuse.email.is_empty();
-    result.trial_expired == Some(true);
-    result.cap_reached == Some(true);
+    result.asn.r#type.is_none();
+    result.company.is_none();
+    result.abuse.is_none();
     Ok(())
 }
 
