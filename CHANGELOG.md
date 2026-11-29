@@ -2,6 +2,20 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.2.2 are described by their release commits.
 
+## 4.0.0 - 2026-11-29
+
+### Breaking changes
+
+- A capped answer raises quota_exceeded, and a member an answer leaves out reads as None ([`e128229`](https://github.com/internetdata/sdk-rust/commit/e128229c47791ff6c4de51eb8cb748fbd43cb6b0))
+- Drop trial_expired: spec 2026.11.29 serves cap_reached on every answer to a key, and only a true one raises ([`e128229`](https://github.com/internetdata/sdk-rust/commit/e128229c47791ff6c4de51eb8cb748fbd43cb6b0))
+- The eight flags the basics leave out, asn.type, company and abuse are Options: None, never false, an empty string or an empty object ([`e128229`](https://github.com/internetdata/sdk-rust/commit/e128229c47791ff6c4de51eb8cb748fbd43cb6b0))
+- An AS number is an i64, and the network's country and rpki_status are Strings ([`e128229`](https://github.com/internetdata/sdk-rust/commit/e128229c47791ff6c4de51eb8cb748fbd43cb6b0))
+- Middleware: Options is #[non_exhaustive], built with Options::new and its setters ([`6a06061`](https://github.com/internetdata/sdk-rust/commit/6a06061301fd2bcbc0da5989036e11de0c2e1af7))
+
+### Features
+
+- Middleware: a capped lookup fails open and logs at error level, at most once a minute ([`6a06061`](https://github.com/internetdata/sdk-rust/commit/6a06061301fd2bcbc0da5989036e11de0c2e1af7))
+
 ## 3.9.0 - 2026-11-29
 
 ### Fixes
