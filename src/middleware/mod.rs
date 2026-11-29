@@ -18,7 +18,7 @@ use std::collections::HashSet;
 use std::collections::hash_map::RandomState;
 use std::hash::BuildHasher;
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde_json::Value as Json;
 
@@ -35,6 +35,10 @@ pub const DEFAULT_RETRIES: u32 = 0;
 /// The most crawler agents one address is looked up with while it is
 /// remembered, which is an hour from its first.
 pub const MAX_AGENTS_PER_ADDRESS: usize = 4;
+
+/// How long a capped lookup's error stays unsaid after it is said: once a
+/// minute per middleware, however many requests fail open.
+const CAPPED_LOG_GAP: Duration = Duration::from_secs(60);
 
 /// How long an address's crawler agents are remembered: the client's default
 /// cache TTL.
@@ -59,7 +63,8 @@ pub enum OnMissingField {
     Ignore,
 }
 
-/// Where warnings go. Defaults to `eprintln!`.
+/// Where warnings, and the error-level message of a capped lookup, go. Defaults
+/// to `eprintln!`.
 pub type Warn = Arc<dyn Fn(&str) + Send + Sync>;
 
 /// How a middleware behaves.
@@ -67,7 +72,11 @@ pub type Warn = Arc<dyn Fn(&str) + Send + Sync>;
 /// Everything is optional, though a server almost certainly wants an
 /// [`Options::api_key`]: without one a lookup answers the basics, and every
 /// lookup shares the daily allowance of the server's one address.
+///
+/// Built with [`Options::new`] and its setters, never as a struct literal: a
+/// field added later is not a break.
 #[derive(Clone)]
+#[non_exhaustive]
 pub struct Options {
     /// An existing client to use. Prefer this if you already hold one: two
     /// clients mean two caches, and a cache is per instance because two keys
@@ -110,6 +119,12 @@ pub struct Options {
     pub on_missing_field: OnMissingField,
 
     pub on_warn: Option<Warn>,
+
+    /// Where the error-level message goes when a lookup is capped: the key's
+    /// organization has used up its lookups with every field, so the lookup
+    /// failed with `quota_exceeded` and the request went on without an answer.
+    /// Said at most once a minute per middleware. Defaults to `eprintln!`.
+    pub on_error: Option<Warn>,
 }
 
 impl Default for Options {
@@ -126,6 +141,7 @@ impl Default for Options {
             allow_bots: false,
             on_missing_field: OnMissingField::default(),
             on_warn: None,
+            on_error: None,
         }
     }
 }
@@ -200,6 +216,12 @@ impl Options {
         self.on_warn = Some(warn);
         self
     }
+
+    #[must_use]
+    pub fn on_error(mut self, error: Warn) -> Self {
+        self.on_error = Some(error);
+        self
+    }
 }
 
 /// What a middleware attached to the request, whether or not it succeeded.
@@ -229,6 +251,8 @@ pub struct Core {
     on_missing_field: OnMissingField,
     on_warn: Option<Warn>,
     warned: Arc<Mutex<HashSet<String>>>,
+    on_error: Option<Warn>,
+    capped: Arc<Mutex<Throttle>>,
 }
 
 impl Core {
@@ -264,6 +288,8 @@ impl Core {
             on_missing_field: options.on_missing_field,
             on_warn: options.on_warn,
             warned: Arc::new(Mutex::new(HashSet::new())),
+            on_error: options.on_error,
+            capped: Arc::new(Mutex::new(Throttle::new(CAPPED_LOG_GAP))),
         })
     }
 
@@ -275,7 +301,9 @@ impl Core {
     /// Classify one request.
     ///
     /// A failed LOOKUP is not an error here: it lands on [`Lookup::error`] and
-    /// the request is let through. What CAN fail is a misconfiguration - a
+    /// the request is let through, or refused under [`Options::fail_closed`]. A
+    /// capped lookup ([`Error::Capped`]) is a failed one: nothing is attached, and
+    /// the error is logged at most once a minute. What CAN fail is a misconfiguration - a
     /// condition naming a member the plan does not serve, with
     /// [`OnMissingField::Fail`].
     pub async fn evaluate(&self, view: &RequestView<'_>) -> Result<Lookup, ConditionError> {
@@ -317,6 +345,9 @@ impl Core {
         let found = match self.client.lookup_with(&ip, lookup).await {
             Ok(found) => found,
             Err(error) => {
+                if matches!(error, Error::Capped { .. }) {
+                    self.log_capped(&error);
+                }
                 return Ok(Lookup {
                     blocked: self.fail_closed,
                     ip: Some(ip),
@@ -400,6 +431,29 @@ impl Core {
         Ok(())
     }
 
+    /// A capped lookup is the one failure that is not an outage: the site's own
+    /// allowance is used up, and every request fails open until it is raised. So
+    /// it is said loudly, at error level, and still only once a minute.
+    fn log_capped(&self, error: &Error) {
+        let due = match self.capped.lock() {
+            Ok(mut throttle) => throttle.due(Instant::now()),
+            Err(_) => false,
+        };
+        if !due {
+            return;
+        }
+        let message = format!(
+            "the lookup failed with {}: {}. Requests go on without an answer attached \
+             (refused under fail_closed) until the allowance is raised",
+            error.kind(),
+            error.message()
+        );
+        match &self.on_error {
+            Some(log) => log(&message),
+            None => eprintln!("[internetdata] error: {message}"),
+        }
+    }
+
     // A misconfiguration is the same on every request, so saying so once is a
     // warning and saying so a million times is an outage of its own.
     fn warn(&self, message: &str) {
@@ -414,6 +468,27 @@ impl Core {
             Some(warn) => warn(message),
             None => eprintln!("[internetdata] {message}"),
         }
+    }
+}
+
+/// Lets one call through per `gap`, the first at once.
+struct Throttle {
+    gap: Duration,
+    last: Option<Instant>,
+}
+
+impl Throttle {
+    fn new(gap: Duration) -> Self {
+        Self { gap, last: None }
+    }
+
+    /// Whether a call at `now` is let through, counting it when it is.
+    fn due(&mut self, now: Instant) -> bool {
+        if self.last.is_some_and(|last| now.saturating_duration_since(last) < self.gap) {
+            return false;
+        }
+        self.last = Some(now);
+        true
     }
 }
 

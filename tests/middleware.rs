@@ -10,6 +10,7 @@ mod support;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use internetdata::ErrorKind;
 use internetdata::middleware::{
     Bound, Condition, ConditionError, Core, IpSelector, OnMissingField, Options, RequestView,
     from_json, header, xff,
@@ -472,6 +473,52 @@ async fn fails_open_on_a_lookup_error_and_closed_only_when_asked() {
     )
     .await;
     assert!(Req::from(PUBLIC_IP).evaluate(&closed).await.expect("evaluate").blocked);
+}
+
+/// A capped answer is a failed lookup to a middleware: nothing is attached, the
+/// request goes on (or is refused under `fail_closed`), and the error is logged
+/// at error level naming `quota_exceeded`, once however many requests fail open.
+#[tokio::test]
+async fn a_capped_lookup_fails_open_with_nothing_attached_and_logs_once() {
+    let case = corpus::load().middleware.capped;
+    assert_eq!(case.expect.log.level, "error");
+    assert_eq!(case.expect.log.at_most_per_seconds, 60);
+    assert!(!case.expect.attached, "{}", case.why);
+    assert_eq!(
+        (case.expect.fail_open.as_str(), case.expect.fail_closed.as_str()),
+        ("next", "refuse")
+    );
+    let ip = case.body["ip"].as_str().expect("an ip").to_owned();
+    let stub = Stub::start([(format!("/{ip}"), Route::ok(case.body.to_string()))]).await;
+
+    for fail_closed in [false, true] {
+        let (warned, warn) = warnings();
+        let (errors, log) = warnings();
+        let core = serving(
+            &stub,
+            Options::new()
+                .block_condition(vec![Condition::from([("is_vpn", true)])])
+                .fail_closed(fail_closed)
+                .on_warn(warn)
+                .on_error(log),
+        )
+        .await;
+
+        for request in 0..5 {
+            let found = Req::from(&ip).evaluate(&core).await.expect("evaluate");
+
+            assert!(found.result.is_none(), "request {request}: a capped answer was attached");
+            assert_eq!(found.blocked, fail_closed, "request {request}: fail_closed {fail_closed}");
+            let error = found.error.expect("the lookup failed");
+            assert_eq!(error.kind(), ErrorKind::QuotaExceeded);
+            assert!(error.capped().is_some(), "the error carries the answer");
+        }
+
+        let errors = errors.lock().unwrap();
+        assert_eq!(errors.len(), 1, "one log however many requests failed: {errors:?}");
+        assert!(errors[0].contains(&case.expect.log.names), "{}", errors[0]);
+        assert!(warned.lock().unwrap().is_empty(), "the log is no warning: {warned:?}");
+    }
 }
 
 /// A request path cannot wait out a stalled lookup. The client the core builds
