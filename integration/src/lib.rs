@@ -91,21 +91,6 @@ pub async fn keyless_client_for(origin: &str) -> (Client, Arc<Recorder>) {
     (client, recorder)
 }
 
-// The eight flags the crate holds `bool` until its next major: an answer that
-// leaves one out is held false, one that leaves out the AS's `type` holds it
-// empty, and one that leaves out `company` or `abuse` holds the object with
-// every member empty, the only members the client may hold unserved.
-const HELD_FLAGS: [&str; 8] = [
-    "is_bot",
-    "is_carrier",
-    "is_satellite",
-    "is_ssh",
-    "is_smtp",
-    "is_web",
-    "is_dns_resolver",
-    "is_bittorrent",
-];
-
 /// A lookup answer as the client holds it against the answer as it came off the
 /// wire: every member served reached the result, with the value served, and the
 /// result holds no member the wire did not serve, at every depth. That is what
@@ -127,24 +112,6 @@ fn same_member(label: &str, path: &str, wire: &Value, held: &Value) {
             }
             for (name, value) in held {
                 let Some(served) = wire.get(name) else {
-                    if path == "the answer" && HELD_FLAGS.contains(&name.as_str()) {
-                        assert_eq!(value, &Value::Bool(false), "{label}: {name} must read false");
-                        continue;
-                    }
-                    if path == "the answer.asn" && name == "type" {
-                        assert_eq!(value, &Value::from(""), "{label}: asn.type must read empty");
-                        continue;
-                    }
-                    if path == "the answer" && name == "company" {
-                        let empty = serde_json::json!({ "name": "", "domain": "" });
-                        assert_eq!(value, &empty, "{label}: company must read empty");
-                        continue;
-                    }
-                    if path == "the answer" && name == "abuse" {
-                        let empty = serde_json::json!({ "email": "" });
-                        assert_eq!(value, &empty, "{label}: abuse must read empty");
-                        continue;
-                    }
                     panic!("{label}: the client holds {path}.{name}, which the wire never served")
                 };
                 same_member(label, &format!("{path}.{name}"), served, value);
