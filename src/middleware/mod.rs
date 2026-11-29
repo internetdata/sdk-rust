@@ -65,8 +65,8 @@ pub type Warn = Arc<dyn Fn(&str) + Send + Sync>;
 /// How a middleware behaves.
 ///
 /// Everything is optional, though a server almost certainly wants an
-/// [`Options::api_key`]: without one a lookup is on Unlimited, the free plan,
-/// and every lookup shares the rate limit of the server's one address.
+/// [`Options::api_key`]: without one a lookup answers the basics, and every
+/// lookup shares the daily allowance of the server's one address.
 #[derive(Clone)]
 pub struct Options {
     /// An existing client to use. Prefer this if you already hold one: two
@@ -101,10 +101,10 @@ pub struct Options {
     /// verdict could only be `not_bot`. One address is looked up with at most
     /// [`MAX_AGENTS_PER_ADDRESS`] crawler agents an hour: past those its lookup
     /// sends none, and a request passes as a crawler only where the answer's
-    /// `bot.verified` is true. A keyless client, or a free key past its trial,
-    /// is never answered a verdict, so nothing is let through and
-    /// [`Options::on_missing_field`] says so once. Off by default, so the cache
-    /// holds one answer per address rather than one per agent.
+    /// `bot.verified` is true. A keyless client, or a free key past its day's
+    /// full answers, is never answered a verdict, so nothing is let through
+    /// and [`Options::on_missing_field`] says so once. Off by default, so the
+    /// cache holds one answer per address rather than one per agent.
     pub allow_bots: bool,
 
     pub on_missing_field: OnMissingField,
@@ -331,7 +331,7 @@ impl Core {
             self.report(
                 "allow_bots sent the request's user agent, and the answer carries no user_agent \
                  verdict, so no crawler is let through: a keyless client, or a free key past its \
-                 trial, is never answered one"
+                 day's full answers, is never answered one"
                     .to_owned(),
             )?;
         }

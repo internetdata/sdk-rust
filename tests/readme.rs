@@ -124,6 +124,8 @@ async fn lookup_snippets() -> Result<(), Box<dyn std::error::Error>> {
     result.is_hosting.is_none();
     result.bot.is_none();
     result.asn.r#type.is_empty();
+    result.company.name.is_empty();
+    result.abuse.email.is_empty();
     result.trial_expired == Some(true);
     result.cap_reached == Some(true);
     Ok(())

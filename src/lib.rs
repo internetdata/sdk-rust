@@ -3,9 +3,10 @@
 //! domain, and the licensed databases themselves, their metadata and their
 //! checksums.
 //!
-//! Start with [`Client::new`] and [`Client::lookup`]. No API key is needed:
-//! without one a lookup is on Unlimited, the free plan, limited per address per
-//! minute. A batch needs a paid plan, and the databases a key carrying the
+//! Start with [`Client::new`] and [`Client::lookup`]. No API key is needed to
+//! try it: without one a lookup answers the basics. A free key answers more:
+//! every field on its organization's first lookups each UTC day, then the
+//! basics. A batch needs a paid plan, and the databases a key carrying the
 //! `db.download` scope, reached through [`Client::database`]. The OAuth
 //! sign-in, by device flow or by authorization code, is [`Client::oauth`].
 //!
@@ -25,12 +26,13 @@
 //! which of them the API sends. `None` means "not in your plan", which is a
 //! different answer from `Some(false)`. Read the option itself wherever that
 //! matters, or `unwrap_or(false)` when all you want to know is whether an
-//! address is flagged. The exception is eight flags a paid plan or the trial
-//! serves and Unlimited does not (`is_bot`, `is_carrier`, `is_satellite`,
-//! `is_ssh`, `is_smtp`, `is_web`, `is_dns_resolver` and `is_bittorrent`): they
-//! stay `bool` and read `false` when your plan leaves them out. So does the
-//! network's `asn.type`, a `String` that reads empty. The next major makes all
-//! nine `Option`s.
+//! address is flagged. The exception is eight flags a paid plan or a free key's
+//! full answers serve and the basics do not (`is_bot`, `is_carrier`,
+//! `is_satellite`, `is_ssh`, `is_smtp`, `is_web`, `is_dns_resolver` and
+//! `is_bittorrent`): they stay `bool` and read `false` when the answer leaves
+//! them out. So does the network's `asn.type`, a `String` that reads empty, and
+//! the address's `company` and `abuse`, which read as objects with every member
+//! empty. The next major makes all eleven `Option`s.
 //!
 //! # Async only
 //!

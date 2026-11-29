@@ -42,7 +42,7 @@ pub struct EntitlementPlan {
     /// or reused: `free` for the free plan, or a paid plan's key. Compare
     /// against it, and show `name`.
     pub key: String,
-    /// The plan's name as the site and console show it: `Unlimited` for the
+    /// The plan's name as the site and console show it: `Free` for the
     /// free plan. Show this rather than a name built from `key`, which never
     /// changes while a name can.
     pub name: String,
@@ -65,12 +65,12 @@ pub struct EntitlementUsage {
     /// below this, requests are served and billed as overage.
     #[serde(deserialize_with = "Option::deserialize")]
     pub hard_limit: Option<i64>,
-    /// When the current allowance period began. On the free plan, when its
-    /// trial began, or now before a first lookup starts it.
+    /// When the current allowance period began. On the free plan, the start
+    /// of the UTC day.
     #[serde(deserialize_with = "crate::dates::date_time")]
     pub window_start: chrono::DateTime<chrono::FixedOffset>,
-    /// When the allowance next resets. On the free plan, when its trial ends,
-    /// which it does once.
+    /// When the allowance next resets. On the free plan, the start of the next
+    /// UTC day.
     #[serde(deserialize_with = "crate::dates::date_time")]
     pub window_end: chrono::DateTime<chrono::FixedOffset>,
 }

@@ -80,8 +80,8 @@ struct Inner {
 }
 
 impl Client {
-    /// A client with no API key, against production. Without a key a lookup is
-    /// on Unlimited, the free plan, rate limited per address. A batch
+    /// A client with no API key, against production. Without a key a lookup
+    /// answers the basics, within a daily allowance for your address. A batch
     /// needs a paid plan, and [`Client::my_entitlement`] and every database
     /// published today need a key.
     pub fn new() -> Result<Self, Error> {
@@ -227,7 +227,7 @@ impl Client {
     ///
     /// Usage counts against the ALLOWANCE WINDOW - on a paid plan the
     /// anniversary of the subscription, not the calendar month and not the
-    /// billing period, and on the free plan its trial - and it is the same
+    /// billing period, and on the free plan the UTC day - and it is the same
     /// number a lookup is gated on. It can lag by a few seconds, because
     /// requests are counted in memory and flushed in aggregate.
     ///
@@ -578,7 +578,7 @@ impl Client {
 }
 
 /// Builds a [`Client`]. With nothing set it queries production with no API key,
-/// which a lookup answers as Unlimited and every database published today
+/// which a lookup answers with the basics and every database published today
 /// answers `401`.
 #[derive(Debug, Default)]
 pub struct ClientBuilder {
@@ -847,10 +847,10 @@ impl LookupOptions {
     }
 
     /// Sends the `User-Agent` header of the request you are deciding on with
-    /// this lookup. With every field, on a paid plan or the trial, the answer
-    /// then carries `user_agent`: the agent it names, and whether this address
-    /// bears that out (`verified` for a real Googlebot, `spoofed` for one posing
-    /// as it). Unlimited never answers one. An empty agent is none; a long one
+    /// this lookup. With every field, on a paid plan or a free key's full
+    /// answers, the answer then carries `user_agent`: the agent it names, and
+    /// whether this address bears that out (`verified` for a real Googlebot,
+    /// `spoofed` for one posing as it). The basics never answer one. An empty agent is none; a long one
     /// is sent whole, and the API reads its first 1024 characters.
     /// [`Client::my_entitlement_with`], [`Client::lookup_asn_with`] and
     /// [`Client::lookup_domain_with`] refuse one as a bad request.

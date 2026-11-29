@@ -18,7 +18,7 @@ Requires Rust 1.85 or newer. Everything is `async` and runs on tokio.
 
 ## Usage
 
-**No API key needed to start.** Unlimited, the free plan, answers the Tor and relay flags, `is_anycast`, `location` to the country, `asn` without its `type`, `company`, `hostname` and the abuse email, with no daily or monthly cap, with a key or without one.
+**No API key needed to try it.** A lookup with no key answers the basics: the Tor and relay flags, `is_anycast`, `location` to the country, `asn` without its `type`, and `hostname`. The address's `company` and its `abuse` contact are not in the basics: they come with a free key's full answers or a paid plan. A free key answers more: every field on its organization's first lookups each UTC day, then the basics.
 
 ```rust
 use internetdata::Client;
@@ -69,7 +69,7 @@ let client = Client::builder().api_key(key).timeout(Duration::from_secs(5)).buil
 
 ### Is that crawler real?
 
-Pass the `User-Agent` header of the request you are deciding on, and on a paid plan or the trial the answer carries `user_agent`: the agent it names and whether this address bears it out. A real Googlebot's address reads `verified`, and a scraper posing as Googlebot `spoofed`:
+Pass the `User-Agent` header of the request you are deciding on, and on a paid plan or a free key's full answers the answer carries `user_agent`: the agent it names and whether this address bears it out. A real Googlebot's address reads `verified`, and a scraper posing as Googlebot `spoofed`:
 
 ```rust
 use internetdata::{BatchOptions, LookupOptions, Verdict};
@@ -83,7 +83,7 @@ if let Some(ua) = result.user_agent.as_deref() {
 }
 ```
 
-The verdict is `verified`, `spoofed`, `unverifiable` (a bot nothing can confirm) or `not_bot` (a browser, an app or a script). An answer is cached on the address and the agent together, so the same address with another agent is a request of its own. An empty agent is none, a long one is sent whole, Unlimited never answers a verdict, and a private or reserved address is answered locally without one. `my_ip_with` takes one too, and a batch takes each address's agent keyed by the address as you list it:
+The verdict is `verified`, `spoofed`, `unverifiable` (a bot nothing can confirm) or `not_bot` (a browser, an app or a script). An answer is cached on the address and the agent together, so the same address with another agent is a request of its own. An empty agent is none, a long one is sent whole, the basics never answer a verdict, and a private or reserved address is answered locally without one. `my_ip_with` takes one too, and a batch takes each address's agent keyed by the address as you list it:
 
 ```rust
 let results = client
@@ -108,12 +108,12 @@ Same answer `lookup` would give for that address, and the same cost against your
 ```rust
 let acct = client.my_entitlement().await?;
 println!("{}", acct.plan.key);            // free
-println!("{}", acct.plan.name);           // Unlimited, the name to show
+println!("{}", acct.plan.name);           // Free, the name to show
 println!("{}", acct.usage.requests);      // 42
-println!("{}", acct.usage.window_end);    // when the allowance resets, or the trial ends
+println!("{}", acct.usage.window_end);    // when the allowance resets
 ```
 
-Usage counts against the anniversary of your subscription on a paid plan, not the calendar month and not the billing period, and against its trial on the free plan; it is the same number a lookup is gated on. `hard_limit` is `None` on an uncapped plan, which is not the same as zero.
+Usage counts against the anniversary of your subscription on a paid plan, not the calendar month and not the billing period, and against the UTC day on the free plan; it is the same number a lookup is gated on. `hard_limit` is `None` on an uncapped plan, which is not the same as zero.
 
 `my_ip_with` and `my_entitlement_with` take this call's own retry budget and timeout, the same as `lookup_with`.
 
@@ -400,14 +400,16 @@ let result = runtime.block_on(client.lookup("146.70.116.130"))?;
 
 ### Absent is not false
 
-Unlimited leaves out `is_vpn`, `is_hosting`, `is_cdn`, the four proxy flags, `is_bot` and the carrier, satellite and service flags, the detail behind every flag but Tor's and relay's, `user_agent`, and the paid members of the shared objects, `location.city` and `asn.type` among them; a free-plan key's answer carries `trial_expired`, true once its trial is spent. A paid key's carries `cap_reached`, true once its organization's overage cap is reached, when the answer has Unlimited's fields and isn't billed. Every member a plan can leave out is an `Option`, because your key decides which of them the API sends, except the eight flags `is_bot`, `is_carrier`, `is_satellite`, `is_ssh`, `is_smtp`, `is_web`, `is_dns_resolver` and `is_bittorrent`, which stay `bool` and read `false` when your plan leaves them out, as Unlimited's answer read until 2026-11-26, and `asn.type`, which stays a `String` and reads empty; the next major makes all nine `Option`s. `None` means "not in your plan", which is not the same answer as `Some(false)`, which means "checked, and no".
+The basics leave out `is_vpn`, `is_hosting`, `is_cdn`, the four proxy flags, `is_bot` and the carrier, satellite and service flags, the detail behind every flag but Tor's and relay's, `company`, `abuse`, `user_agent`, and the paid members of the shared objects, `location.city` and `asn.type` among them; a free-plan key's answer carries `trial_expired`, true once its organization's full answers for the UTC day are used and the answer has the basics. A paid key's carries `cap_reached`, true once its organization's overage cap is reached, when the answer has the basics and isn't billed. Every member a plan can leave out is an `Option`, because your key decides which of them the API sends, except the eight flags `is_bot`, `is_carrier`, `is_satellite`, `is_ssh`, `is_smtp`, `is_web`, `is_dns_resolver` and `is_bittorrent`, which stay `bool` and read `false` when the answer leaves them out, `asn.type`, which stays a `String` and reads empty, and `company` and `abuse`, which stay the objects they are and read with every member empty (`company.name`, `company.domain` and `abuse.email` are `""`); the next major makes all eleven `Option`s. A `company` or `abuse` the answer does serve is read as served, and one that is `null` or missing its own `name` and `domain`, or `email`, fails the call. `None` means "not in your plan", which is not the same answer as `Some(false)`, which means "checked, and no".
 
 ```rust
 result.is_hosting.unwrap_or(false);   // when you only want the flag
-result.is_hosting.is_none();          // on Unlimited: not in your plan
-result.bot.is_none();                 // on Unlimited: not in your plan, whatever is_bot reads
-result.asn.r#type.is_empty();         // on Unlimited: not in your plan
-result.trial_expired == Some(true);   // a free-plan key's trial is spent
+result.is_hosting.is_none();          // in the basics: not served
+result.bot.is_none();                 // in the basics: not served, whatever is_bot reads
+result.asn.r#type.is_empty();         // in the basics: not served
+result.company.name.is_empty();       // in the basics: no company, reads empty
+result.abuse.email.is_empty();        // in the basics: no abuse contact, reads empty
+result.trial_expired == Some(true);   // a free key's full answers for the day are used
 result.cap_reached == Some(true);     // a paid key is past its overage cap
 ```
 
