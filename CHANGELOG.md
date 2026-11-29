@@ -2,6 +2,13 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.2.2 are described by their release commits.
 
+## 3.9.0 - 2026-11-29
+
+### Fixes
+
+- Read an answer without its company and abuse contact ([`1061f5b`](https://github.com/internetdata/sdk-rust/commit/1061f5bc8dd0c9c42f8a9206b2bb79e33a12c2ee))
+- README: what a lookup without a key answers ([`4cdb5a9`](https://github.com/internetdata/sdk-rust/commit/4cdb5a9703d2eb154b88134e7f36f7140d8953f2))
+
 ## 3.8.0 - 2026-11-28
 
 ### Features
