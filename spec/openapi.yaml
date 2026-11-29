@@ -370,10 +370,9 @@ paths:
         The identity behind this credential: what it is, the organization it is
         scoped to, and the scopes it currently holds.
 
-        `user` is present for an OAuth token and absent for an API key, which
-        has an organization but no person behind it. `credential.kind` says
-        which you are holding, so a client can branch without guessing from a
-        missing field.
+        `user` is the person the token acts for, and `credential.kind` reads
+        `oauth`. An API key holds no account-management scope, so this
+        endpoint answers a key with `403` rather than an identity.
 
         Narrower than what the console shows its own user on purpose: an
         integration needs a name to display and an organization to address, not
@@ -396,6 +395,9 @@ paths:
                   summary: A token granted read access
                   value:
                     rc: SUCCESS
+                    credential:
+                      kind: oauth
+                      id: null
                     user:
                       id: 3d86d1ef-f70b-4063-a3b8-f69605a8fc57
                       fullname: Ada Lovelace
@@ -456,7 +458,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AccountRc'
+                $ref: '#/components/schemas/AccountOrgMembers'
         '401':
           $ref: '#/components/responses/AccountUnauthorized'
         '403':
@@ -3349,6 +3351,8 @@ components:
       properties:
         rc:
           type: string
+        credential:
+          $ref: '#/components/schemas/AccountCredential'
         user:
           $ref: '#/components/schemas/AccountUser'
         org:
@@ -3363,6 +3367,23 @@ components:
         - user
         - org
         - scopes
+    AccountCredential:
+      type: object
+      description: The kind of credential that made the call.
+      properties:
+        kind:
+          type: string
+          enum:
+            - oauth
+            - apikey
+        id:
+          type: string
+          format: uuid
+          nullable: true
+          description: The key's ID for an API key; null for a token.
+      required:
+        - kind
+        - id
     AccountUser:
       type: object
       properties:
@@ -3408,6 +3429,55 @@ components:
           nullable: true
       required:
         - id
+    AccountOrgMembers:
+      type: object
+      properties:
+        rc:
+          type: string
+        members:
+          type: array
+          description: Every member of the organization, the longest-standing first.
+          items:
+            $ref: '#/components/schemas/AccountOrgMember'
+      required:
+        - rc
+        - members
+    AccountOrgMember:
+      type: object
+      properties:
+        member_id:
+          type: string
+          format: uuid
+          description: The membership itself, distinct from the person's account.
+        user_id:
+          type: string
+          format: uuid
+          description: The member's account.
+        fullname:
+          type: string
+          nullable: true
+        email:
+          type: string
+          format: email
+          nullable: true
+          description: The member's primary address.
+        roles:
+          type: array
+          items:
+            type: string
+          description: The member's roles in this organization.
+        created:
+          type: string
+          format: date-time
+          description: When they joined the organization.
+        is_owner:
+          type: boolean
+          description: Whether they own the organization.
+      required:
+        - member_id
+        - user_id
+        - roles
+        - created
     ApikeyList:
       type: object
       properties:
