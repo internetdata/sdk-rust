@@ -208,8 +208,8 @@ impl Stub {
 /// Recognizable in a failure, and obviously not a real credential.
 pub const KEY: &str = "test-api-key-never-real";
 
-/// The least a lookup answer carries, Unlimited's members with nothing flagged,
-/// for an address.
+/// The least a lookup answer carries, the basics with nothing flagged, for an
+/// address: no `company` and no `abuse`, which a free answer leaves out.
 pub fn answer(ip: &str) -> String {
     answer_value(ip).to_string()
 }
@@ -244,9 +244,7 @@ pub fn answer_value(ip: &str) -> serde_json::Value {
             "country": "RO",
             "rpki_status": "valid",
         },
-        "company": {"name": "M247 LTD Vienna Infrastructure", "domain": "m247.ro"},
         "hostname": "",
-        "abuse": {"email": "abuse@m247.ro"},
     })
 }
 

@@ -1,8 +1,8 @@
 // The published crate looking addresses, AS numbers and domains up against the
 // real API.
 //
-// Without a key on production and on staging, where a lookup is Unlimited's
-// answer, and with the staging key on staging. Nothing here pins a field COUNT:
+// Without a key on production and on staging, where a lookup answers the
+// basics, and with the staging key on staging. Nothing here pins a field COUNT:
 // what holds on every plan is that the answer the client holds is the answer
 // the wire carried, member for member, so a served false survives and a member
 // the plan leaves out stays absent. The key's plan is read from its entitlement
@@ -35,9 +35,9 @@ async fn a_lookup_without_a_key_is_answered_on_production_and_staging() {
         let wire = recorder.json_body(&format!("/{PROBE}")).expect("the answer was captured");
         let held = serde_json::to_value(&result.answer).expect("re-encoding");
         assert_same_answer(origin, &wire, &held);
-        // The one assertion a stub cannot make honestly: Unlimited leaves the
+        // The one assertion a stub cannot make honestly: the basics leave the
         // paid flags out, so they are ABSENT rather than false.
-        assert_eq!(result.is_vpn, None, "{origin}: Unlimited's answer carries no is_vpn");
+        assert_eq!(result.is_vpn, None, "{origin}: the basics carry no is_vpn");
         println!("{origin}: {PROBE} is in {}", result.location.country);
     }
 }
@@ -103,9 +103,9 @@ async fn a_batch_without_a_key_is_refused_once_and_its_bogon_still_answered() {
     assert_eq!(sent, BTreeSet::from([PROBE, "8.8.8.8"]), "the batch sent the wrong addresses");
 }
 
-/// A free-plan key's answer is a paid plan's while its trial lasts and
-/// Unlimited's after, and says which; any other plan's carries no
-/// trial_expired at all.
+/// A free-plan key's answer is a paid plan's while its organization's full
+/// answers for the day last and the basics after, and says which; any other
+/// plan's carries no trial_expired at all.
 #[tokio::test]
 async fn a_keys_lookup_reaches_the_wire_and_answers_as_its_plan() {
     skip_unless!(skip_reason());
@@ -126,7 +126,7 @@ async fn a_keys_lookup_reaches_the_wire_and_answers_as_its_plan() {
     );
     match (plan.key.as_str(), result.trial_expired) {
         ("free", Some(expired)) => {
-            assert_eq!(result.is_vpn.is_some(), !expired, "is_vpn is served while the trial lasts");
+            assert_eq!(result.is_vpn.is_some(), !expired, "is_vpn is served with the full answers");
         }
         ("free", None) => panic!("a free-plan key's answer carries trial_expired"),
         (_, expired) => {

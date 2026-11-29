@@ -21,9 +21,9 @@ const METADATA: &str = "/api/v2/database/metadata";
 const LIST: &str = "/api/v2/database/list";
 const PROBE: &str = "146.70.116.130";
 
-/// Every refusal the API can give, mapped the same way in every SDK and on both
-/// kinds of call: a lookup refusal names itself in `error`, a database one in
-/// `rc`, and either can reach either call. The two 429s differ ONLY by the
+/// Every refusal the API can give, mapped the same way in every SDK and on every
+/// kind of call: a lookup refusal names itself in `error`, a database one in
+/// `rc`, and either can reach any call. The two 429s differ ONLY by the
 /// presence of `Retry-After`, and every 4xx outside 401, 403 and 429 is a CLIENT
 /// error: letting one fall through to the retryable `server_error` default is
 /// what three of the four VPNDetection SDKs shipped.
@@ -79,19 +79,24 @@ async fn a_non_retryable_refusal_is_issued_exactly_once() {
     }
 }
 
-/// The two kinds of call every refusal runs against.
+/// The kinds of call every refusal runs against: the three lookups and a
+/// database call.
 #[derive(Clone, Copy)]
 enum Call {
     Lookup,
+    LookupAsn,
+    LookupDomain,
     Metadata,
 }
 
-const CALLS: [Call; 2] = [Call::Lookup, Call::Metadata];
+const CALLS: [Call; 4] = [Call::Lookup, Call::LookupAsn, Call::LookupDomain, Call::Metadata];
 
 impl Call {
     fn name(self) -> &'static str {
         match self {
             Self::Lookup => "a lookup",
+            Self::LookupAsn => "an AS lookup",
+            Self::LookupDomain => "a domain lookup",
             Self::Metadata => "a database call",
         }
     }
@@ -99,6 +104,8 @@ impl Call {
     fn path(self) -> &'static str {
         match self {
             Self::Lookup => "/146.70.116.130",
+            Self::LookupAsn => "/asn/15169",
+            Self::LookupDomain => "/domain/example.com",
             Self::Metadata => METADATA,
         }
     }
@@ -106,6 +113,8 @@ impl Call {
     async fn run(self, client: &Client) -> Result<(), Error> {
         match self {
             Self::Lookup => client.lookup(PROBE).await.map(drop),
+            Self::LookupAsn => client.lookup_asn(15169).await.map(drop),
+            Self::LookupDomain => client.lookup_domain("example.com").await.map(drop),
             Self::Metadata => client.database().metadata("any_database_v1").await.map(drop),
         }
     }
@@ -202,7 +211,9 @@ async fn a_bogon_is_answered_locally_in_the_widest_shape() {
 
 // Held at their public `bool` until the next major: an answer without one reads
 // false, so the corpus's `absent` asks for false here and for none of the others.
-// The AS's `type` is held the same way as a `String`, which reads empty.
+// The AS's `type` is held the same way as a `String`, which reads empty, and the
+// address's `company` and `abuse` as the object of their type with each member
+// empty.
 const HELD: [&str; 8] = [
     "is_bot",
     "is_carrier",
@@ -213,6 +224,16 @@ const HELD: [&str; 8] = [
     "is_dns_resolver",
     "is_bittorrent",
 ];
+
+/// The two objects held the same way, and what each reads when the answer has
+/// none.
+fn held_object(member: &str) -> Option<Value> {
+    match member {
+        "company" => Some(json!({ "name": "", "domain": "" })),
+        "abuse" => Some(json!({ "email": "" })),
+        _ => None,
+    }
+}
 
 /// Absent is "not in your plan" and present-and-false is "checked, and no", for
 /// every member, the paid ones inside a shared object included. Each served
@@ -260,6 +281,11 @@ async fn a_lookup_preserves_absent_versus_false_across_every_plan_shape() {
             if served["asn"].get("type").is_none() {
                 served["asn"]["type"] = json!("");
             }
+            for object in ["company", "abuse"] {
+                if served.get(object).is_none() {
+                    served[object] = held_object(object).expect("a held object");
+                }
+            }
         }
         assert_eq!(wire, served, "{name}: the answer does not re-encode as served");
         for (member, want) in &case.expect.present {
@@ -278,7 +304,13 @@ async fn a_lookup_preserves_absent_versus_false_across_every_plan_shape() {
         }
         for member in &case.expect.absent {
             let got = wire.get(member);
-            if HELD.contains(&member.as_str()) {
+            if case.call == "lookup" && held_object(member).is_some() {
+                assert_eq!(
+                    got,
+                    held_object(member).as_ref(),
+                    "{name}: {member} is held as an empty object, not {got:?}"
+                );
+            } else if HELD.contains(&member.as_str()) {
                 assert_eq!(got, Some(&json!(false)), "{name}: {member} is held false, not {got:?}");
             } else {
                 assert!(got.is_none(), "{name}: {member} must be ABSENT, not {got:?}");

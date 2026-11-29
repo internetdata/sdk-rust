@@ -7,7 +7,7 @@ mod support;
 
 use std::time::{Duration, Instant};
 
-use internetdata::{BatchOptions, Client, Error, ErrorKind, LookupOptions};
+use internetdata::{AbuseContact, BatchOptions, Client, Company, Error, ErrorKind, LookupOptions};
 use support::{KEY, Route, Stub, answer, answer_value};
 
 /// An origin that holds every request this long before answering, so only a
@@ -257,10 +257,10 @@ async fn absent_and_false_are_different_values() {
     .await;
     let client = stub.client().build().expect("build");
 
-    let unlimited = client.lookup("1.1.1.1").await.expect("lookup");
-    assert_eq!(unlimited.is_hosting, None, "a field the plan omits must be None");
-    assert_eq!(unlimited.location.city, None, "a member the plan omits must be None");
-    assert!(!unlimited.is_hosting_or_false());
+    let basics = client.lookup("1.1.1.1").await.expect("lookup");
+    assert_eq!(basics.is_hosting, None, "a field the plan omits must be None");
+    assert_eq!(basics.location.city, None, "a member the plan omits must be None");
+    assert!(!basics.is_hosting_or_false());
 
     let served = client.lookup("8.8.4.4").await.expect("lookup");
     assert_eq!(served.is_hosting, Some(false), "a checked-and-no answer must be Some(false)");
@@ -316,8 +316,9 @@ async fn a_bots_answer_says_so_and_whose_bot_it_is() {
     assert_eq!(bot.verified, Some(true));
 }
 
-// The eight flags a paid plan or the trial serves and Unlimited does not: held at
-// their public `bool` until the next major, so an answer without one reads false.
+// The eight flags a paid plan or a free key's full answers serve and the basics
+// do not: held at their public `bool` until the next major, so an answer without
+// one reads false.
 const HELD: [&str; 8] = [
     "is_bot",
     "is_carrier",
@@ -342,21 +343,21 @@ fn held_flags(answer: &internetdata::LookupResponse) -> [bool; 8] {
     ]
 }
 
-/// An Unlimited answer carries none of the eight, and reads as every answer
-/// read until 2026-11-26: false, from a lookup, my_ip and a batch entry alike.
-/// One that serves them reads them as served.
+/// A basics answer carries none of the eight, and they read false, from a
+/// lookup, my_ip and a batch entry alike. One that serves them reads them as
+/// served.
 #[tokio::test]
 async fn an_answer_without_the_eight_paid_flags_reads_them_false() {
     let mut paid = answer_value("66.249.66.1");
     for flag in HELD {
         paid[flag] = serde_json::json!(true);
     }
-    let unlimited = answer_value("45.83.91.1");
-    assert!(HELD.iter().all(|flag| unlimited.get(flag).is_none()), "the stub is Unlimited's");
+    let basics = answer_value("45.83.91.1");
+    assert!(HELD.iter().all(|flag| basics.get(flag).is_none()), "the stub serves the basics");
     let stub = Stub::start([
         ("/66.249.66.1".to_owned(), Route::ok(paid.to_string())),
-        ("/45.83.91.1".to_owned(), Route::ok(unlimited.to_string())),
-        ("/myip".to_owned(), Route::ok(unlimited.to_string())),
+        ("/45.83.91.1".to_owned(), Route::ok(basics.to_string())),
+        ("/myip".to_owned(), Route::ok(basics.to_string())),
         ("/8.8.4.4".to_owned(), Route::ok(answer("8.8.4.4"))),
     ])
     .await;
@@ -416,19 +417,19 @@ async fn a_paid_flag_that_is_no_boolean_is_a_retried_server_error() {
     }
 }
 
-/// The network's `type` is a paid plan's: an Unlimited answer carries none, and
-/// the `String` it has always been reads empty, from a lookup, my_ip, the cache
-/// and a batch entry alike. One that serves it reads it as served.
+/// The network's `type` is a paid plan's: a basics answer carries none, and the
+/// `String` it has always been reads empty, from a lookup, my_ip, the cache and
+/// a batch entry alike. One that serves it reads it as served.
 #[tokio::test]
 async fn an_answer_without_the_networks_type_reads_it_empty() {
     let mut paid = answer_value("66.249.66.1");
     paid["asn"]["type"] = serde_json::json!("hosting");
-    let unlimited = answer_value("45.83.91.1");
-    assert!(unlimited["asn"].get("type").is_none(), "the stub is Unlimited's");
+    let basics = answer_value("45.83.91.1");
+    assert!(basics["asn"].get("type").is_none(), "the stub serves the basics");
     let stub = Stub::start([
         ("/66.249.66.1".to_owned(), Route::ok(paid.to_string())),
-        ("/45.83.91.1".to_owned(), Route::ok(unlimited.to_string())),
-        ("/myip".to_owned(), Route::ok(unlimited.to_string())),
+        ("/45.83.91.1".to_owned(), Route::ok(basics.to_string())),
+        ("/myip".to_owned(), Route::ok(basics.to_string())),
         ("/8.8.4.4".to_owned(), Route::ok(answer("8.8.4.4"))),
     ])
     .await;
@@ -487,6 +488,105 @@ async fn a_network_type_that_is_no_string_is_a_retried_server_error() {
             panic!("{kind}: a batch entry read as an answer")
         };
         assert_eq!(err.kind(), ErrorKind::ServerError, "{kind}: {err}");
+        answers.swap_remove("8.8.4.4").expect("answered").expect("the other entry");
+    }
+}
+
+/// The address's company and abuse contact are a paid plan's and a free key's
+/// full answers': a basics answer carries neither, and each reads as an object
+/// with every member empty, from a lookup, my_ip, the cache and a batch entry
+/// alike. One that serves them reads as served.
+#[tokio::test]
+async fn an_answer_without_company_or_abuse_reads_them_empty() {
+    let mut full = answer_value("66.249.66.1");
+    full["company"] = serde_json::json!({
+        "name": "Google LLC", "domain": "google.com", "type": "business", "country": "US"
+    });
+    full["abuse"] = serde_json::json!({ "email": "network-abuse@google.com", "name": "Abuse" });
+    let basics = answer_value("45.83.91.1");
+    assert!(basics.get("company").is_none() && basics.get("abuse").is_none(), "the stub's basics");
+    let stub = Stub::start([
+        ("/66.249.66.1".to_owned(), Route::ok(full.to_string())),
+        ("/45.83.91.1".to_owned(), Route::ok(basics.to_string())),
+        ("/myip".to_owned(), Route::ok(basics.to_string())),
+        ("/8.8.4.4".to_owned(), Route::ok(answer("8.8.4.4"))),
+    ])
+    .await;
+    let client = stub.client().retries(0).build().expect("build");
+
+    let empty = |lookup: &internetdata::Lookup, what: &str| {
+        assert_eq!(*lookup.company, Company::new(String::new(), String::new()), "{what}: company");
+        assert_eq!(*lookup.abuse, AbuseContact::new(String::new()), "{what}: abuse");
+    };
+    let served = client.lookup("66.249.66.1").await.expect("lookup");
+    assert_eq!(served.company.name, "Google LLC", "a served company reads as served");
+    assert_eq!(served.company.r#type.as_deref(), Some("business"));
+    assert_eq!(served.abuse.email, "network-abuse@google.com", "a served contact too");
+    assert_eq!(served.abuse.name.as_deref(), Some("Abuse"));
+    let lookup = client.lookup("45.83.91.1").await.expect("an answer without them");
+    empty(&lookup, "a lookup");
+    assert_eq!(lookup.asn.name, "M247 Europe SRL", "the rest of the answer reads as served");
+    assert_eq!(lookup.hostname, "");
+    let myip = client.my_ip().await.expect("my_ip without them");
+    empty(&myip, "my_ip");
+    let again = client.lookup("45.83.91.1").await.expect("from the cache");
+    empty(&again, "the cache");
+
+    let mut batch =
+        client.lookup_batch(["66.249.66.1", "8.8.4.4"], BatchOptions::new().concurrency(1)).await;
+    let full = batch.swap_remove("66.249.66.1").expect("answered").expect("a batch entry");
+    assert_eq!(full.company.domain, "google.com", "a batch entry that serves them");
+    let plain = batch.swap_remove("8.8.4.4").expect("answered").expect("a batch entry");
+    empty(&plain, "a batch entry");
+}
+
+/// A company or an abuse contact the wire does serve is read as strictly as it
+/// was when the spec required it: `null` and no object fail, and so does an
+/// object short of its own required members (the company's `name` and
+/// `domain`, the contact's `email`).
+#[tokio::test]
+async fn a_company_or_abuse_that_is_unreadable_is_a_retried_server_error() {
+    let wrong = [
+        ("company", "null", serde_json::Value::Null),
+        ("company", "a string", serde_json::json!("M247")),
+        ("company", "a number", serde_json::json!(1)),
+        ("company", "a boolean", serde_json::json!(false)),
+        ("company", "an empty list", serde_json::json!([])),
+        ("company", "no name", serde_json::json!({ "domain": "m247.ro" })),
+        ("company", "no domain", serde_json::json!({ "name": "M247" })),
+        ("company", "an empty object", serde_json::json!({})),
+        ("company", "a null name", serde_json::json!({ "name": null, "domain": "m247.ro" })),
+        ("abuse", "null", serde_json::Value::Null),
+        ("abuse", "a string", serde_json::json!("abuse@m247.ro")),
+        ("abuse", "a number", serde_json::json!(1)),
+        ("abuse", "a boolean", serde_json::json!(false)),
+        ("abuse", "an empty list", serde_json::json!([])),
+        ("abuse", "an empty object", serde_json::json!({})),
+        ("abuse", "a null email", serde_json::json!({ "email": null })),
+    ];
+    for (member, kind, value) in wrong {
+        let mut body = answer_value("9.9.9.9");
+        body[member] = value;
+        let stub = Stub::start([("/9.9.9.9".to_owned(), Route::ok(body.to_string()))]).await;
+        let client = stub.client().no_cache().retries(0).build().expect("build");
+
+        let err = client.lookup("9.9.9.9").await.expect_err("an unreadable member");
+
+        assert_eq!(err.kind(), ErrorKind::ServerError, "{member} as {kind}: {err}");
+        assert_eq!(err.status(), Some(200), "{member} as {kind}: the status");
+
+        let results = serde_json::json!({ "9.9.9.9": body, "8.8.4.4": answer_value("8.8.4.4") });
+        let batch = serde_json::json!({ "results": results, "errors": {} });
+        let stub = Stub::start([]).await;
+        stub.sequence("/batch", [Route::ok(batch.to_string())]);
+        let client = stub.client().retries(0).build().expect("build");
+
+        let mut answers = client.lookup_batch(["9.9.9.9", "8.8.4.4"], BatchOptions::new()).await;
+
+        let Err(err) = answers.swap_remove("9.9.9.9").expect("answered") else {
+            panic!("{member} as {kind}: a batch entry read as an answer")
+        };
+        assert_eq!(err.kind(), ErrorKind::ServerError, "{member} as {kind}: {err}");
         answers.swap_remove("8.8.4.4").expect("answered").expect("the other entry");
     }
 }
@@ -1112,8 +1212,8 @@ fn assert_timed_out(call: &str, err: &Error) {
 }
 
 /// A paid domain answer's network on each address, co-hosted domains, home
-/// page, redirects and backlinks are read as served, and each is `None` on
-/// Unlimited rather than an empty value.
+/// page, redirects and backlinks are read as served, and each is `None` on the
+/// free plan rather than an empty value.
 #[tokio::test]
 async fn a_paid_domain_answers_hosting_page_and_links_are_read() {
     let corpus = support::corpus::load();
@@ -1124,7 +1224,7 @@ async fn a_paid_domain_answers_hosting_page_and_links_are_read() {
     let stub = Stub::start([]).await;
     stub.sequence(
         "/domain/example.com",
-        [Route::ok(body("domain-paid-answer")), Route::ok(body("domain-unlimited-answer"))],
+        [Route::ok(body("domain-paid-answer")), Route::ok(body("domain-free-answer"))],
     );
     let client = stub.client().no_cache().build().expect("build");
 
@@ -1151,7 +1251,7 @@ async fn a_paid_domain_answers_hosting_page_and_links_are_read() {
     assert_eq!(backlinks.total, 3);
     assert_eq!(backlinks.domains[2], "wiki.example");
 
-    let free = client.lookup_domain("example.com").await.expect("unlimited");
+    let free = client.lookup_domain("example.com").await.expect("free");
     assert!(free.hosting.is_none(), "hosting");
     assert!(free.cohosted_domains.is_none(), "cohosted_domains");
     assert!(free.web.is_none(), "web");

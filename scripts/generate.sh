@@ -96,6 +96,17 @@ mkdir -p .gen/spec
 HELD_FLAGS="is_bot is_carrier is_satellite is_ssh is_smtp is_web is_dns_resolver is_bittorrent"
 export HELD_FLAGS
 
+# The address's `company` and `abuse` (spec 2026.11.28: the answer without a key
+# or past a free key's full answers carries neither) stay the plain objects
+# they have been, the same way: required again for the generator, and one the
+# wire leaves out reads as an empty object of its type (every required member
+# empty, as the local bogon answer's are), while a served one that is null or
+# no object still fails the call, and a served object is checked for its own
+# required members (the company's `name` and `domain`, the contact's `email`).
+# The next major types them `Option<Box<..>>`.
+HELD_OBJECTS="company abuse"
+export HELD_OBJECTS
+
 # The seen days below (spec 2026.11.23) stay the String they have been rather
 # than the chrono::NaiveDate their `format: date` asks for; each still reads
 # through src/dates.rs, which refuses a value that is not a full-date (below).
@@ -116,6 +127,10 @@ perl -0777 -pe '
         for my $flag (split " ", $ENV{HELD_FLAGS}) {
             die "the spec requires $flag again: stop holding it\n" if $list =~ /^ {8}- \Q$flag\E$/m;
             $list .= "        - $flag\n";
+        }
+        for my $object (split " ", $ENV{HELD_OBJECTS}) {
+            die "the spec requires $object again: stop holding it\n" if $list =~ /^ {8}- \Q$object\E$/m;
+            $list .= "        - $object\n";
         }
         $head . $list;
     }se or die "LookupResponse has no required list to hold the flags in\n";
@@ -175,6 +190,17 @@ for member in $HELD_FLAGS; do
         my $m = $ENV{MEMBER};
         s/(#\[serde\(rename = "$m")(\)\]\s+pub $m: bool,)/$1, default$2/
             or die "LookupResponse.$m is no plain bool member: teach this script its shape\n";
+    ' src/generated/models/lookup_response.rs
+done
+
+# A held object the wire leaves out reads as the empty object of its type. A
+# member that the generator stops emitting as a plain boxed model stops the
+# script.
+for member in $HELD_OBJECTS; do
+    MEMBER="$member" perl -0777 -pi -e '
+        my $m = $ENV{MEMBER};
+        s/(#\[serde\(rename = "$m")(\)\]\s+pub $m: Box<models::\w+>,)/$1, default$2/
+            or die "LookupResponse.$m is no plain boxed object member: teach this script its shape\n";
     ' src/generated/models/lookup_response.rs
 done
 

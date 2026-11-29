@@ -174,19 +174,19 @@
       }
     },
     {
-      "name": "unlimited-rate-limit-is-retryable",
-      "why": "Retry-After present: Unlimited is protecting itself, and retrying after the wait WILL succeed.",
+      "name": "free-rate-limit-is-retryable",
+      "why": "Retry-After present: the free plan is protecting itself, and retrying after the wait WILL succeed.",
       "status": 429,
       "headers": {
         "Retry-After": "1"
       },
       "body": {
-        "error": "rate limit for Unlimited lookups exceeded; retry shortly, or use a paid plan"
+        "error": "rate limit for free lookups exceeded; retry shortly, or use a paid plan"
       },
       "expect": {
         "kind": "rate_limited",
         "retryable": true,
-        "message": "rate limit for Unlimited lookups exceeded; retry shortly, or use a paid plan",
+        "message": "rate limit for free lookups exceeded; retry shortly, or use a paid plan",
         "retryAfterSeconds": 1
       }
     },
@@ -206,7 +206,7 @@
     },
     {
       "name": "a-429-without-retry-after-is-not-retryable",
-      "why": "No Retry-After: a spent allowance, which retrying does not help. The API's own 429s always carry one, and a paid plan past its overage cap is answered with cap_reached, so only something in front of the API sends this.",
+      "why": "No Retry-After: a spent allowance, which retrying does not help. A paid plan past its overage cap is answered with cap_reached, never a 429.",
       "status": 429,
       "headers": {},
       "body": {
@@ -215,6 +215,20 @@
       "expect": {
         "kind": "quota_exceeded",
         "retryable": false
+      }
+    },
+    {
+      "name": "keyless-lookups-spent-is-not-retryable",
+      "why": "The API's own 429 without Retry-After: a source address's lookups with no key are used for the UTC day. On an address, an AS and a domain lookup alike it is a spent allowance, never retried, with the API's message as served.",
+      "status": 429,
+      "headers": {},
+      "body": {
+        "error": "lookups without an API key are used up for today; a free key answers on: https://app.internetdata.io/auth/signup"
+      },
+      "expect": {
+        "kind": "quota_exceeded",
+        "retryable": false,
+        "message": "lookups without an API key are used up for today; a free key answers on: https://app.internetdata.io/auth/signup"
       }
     },
     {
@@ -1901,8 +1915,8 @@
   ],
   "lookup": [
     {
-      "name": "unlimited-answer",
-      "why": "Unlimited, keyless or a key past its trial: the common set and InternetData's own points: anycast, the company, the abuse email and the hostname. Every paid member is absent, which means not in this plan and must never read as false, and so is each paid member inside a shared object (location.city, company.type, abuse.phone).",
+      "name": "free-answer",
+      "why": "The free plan with no key: the basics, InternetData's own points among them (anycast and the hostname). Every other member is absent, which means not in this plan and must never read as false, company and abuse included, and so is each paid member inside an object the basics carry (location.city, asn.type).",
       "call": "lookup",
       "target": "146.70.116.130",
       "status": 200,
@@ -1934,14 +1948,7 @@
           "country": "RO",
           "rpki_status": "not_found"
         },
-        "company": {
-          "name": "M247 LTD Vienna Infrastructure",
-          "domain": "m247.ro"
-        },
-        "hostname": "",
-        "abuse": {
-          "email": "abuse@m247.ro"
-        }
+        "hostname": ""
       },
       "expect": {
         "present": {
@@ -1956,9 +1963,7 @@
           "location",
           "tor",
           "relay",
-          "asn",
-          "company",
-          "abuse"
+          "asn"
         ],
         "empty": [
           "tor",
@@ -1999,7 +2004,9 @@
           "rwhois",
           "hosted_domains",
           "cap_reached",
-          "trial_expired"
+          "trial_expired",
+          "company",
+          "abuse"
         ],
         "absentIn": {
           "location": [
@@ -2014,19 +2021,6 @@
             "dma_code",
             "last_changed"
           ],
-          "company": [
-            "type",
-            "country"
-          ],
-          "abuse": [
-            "name",
-            "phone",
-            "address",
-            "country",
-            "network",
-            "validated",
-            "unvalidated_since"
-          ],
           "asn": [
             "type"
           ]
@@ -2034,8 +2028,8 @@
       }
     },
     {
-      "name": "trial-full-answer",
-      "why": "A free-plan key within its trial answers as a paid plan, trial_expired false.",
+      "name": "free-key-full-answer",
+      "why": "A free-plan key within its organization's full answers for the day answers as a paid plan, trial_expired false.",
       "call": "lookup",
       "target": "146.70.116.130",
       "status": 200,
@@ -2235,8 +2229,8 @@
       }
     },
     {
-      "name": "trial-expired-answer",
-      "why": "Past the trial, the Unlimited answer with trial_expired true.",
+      "name": "free-key-basics-answer",
+      "why": "A free-plan key past its organization's full answers for the day: the basics, with trial_expired true.",
       "call": "lookup",
       "target": "146.70.116.130",
       "status": 200,
@@ -2268,14 +2262,7 @@
           "country": "RO",
           "rpki_status": "not_found"
         },
-        "company": {
-          "name": "M247 LTD Vienna Infrastructure",
-          "domain": "m247.ro"
-        },
         "hostname": "",
-        "abuse": {
-          "email": "abuse@m247.ro"
-        },
         "trial_expired": true
       },
       "expect": {
@@ -2292,9 +2279,7 @@
           "location",
           "tor",
           "relay",
-          "asn",
-          "company",
-          "abuse"
+          "asn"
         ],
         "empty": [
           "tor",
@@ -2334,7 +2319,9 @@
           "whois",
           "rwhois",
           "hosted_domains",
-          "cap_reached"
+          "cap_reached",
+          "company",
+          "abuse"
         ],
         "absentIn": {
           "location": [
@@ -2349,19 +2336,6 @@
             "dma_code",
             "last_changed"
           ],
-          "company": [
-            "type",
-            "country"
-          ],
-          "abuse": [
-            "name",
-            "phone",
-            "address",
-            "country",
-            "network",
-            "validated",
-            "unvalidated_since"
-          ],
           "asn": [
             "type"
           ]
@@ -2370,7 +2344,7 @@
     },
     {
       "name": "cap-reached-answer",
-      "why": "A key on a paid plan past its organization's overage cap: Unlimited's fields with cap_reached true, never a 429.",
+      "why": "A key on a paid plan past its organization's overage cap: the basics with cap_reached true, never a 429.",
       "call": "lookup",
       "target": "146.70.116.130",
       "status": 200,
@@ -2402,14 +2376,7 @@
           "country": "RO",
           "rpki_status": "not_found"
         },
-        "company": {
-          "name": "M247 LTD Vienna Infrastructure",
-          "domain": "m247.ro"
-        },
         "hostname": "",
-        "abuse": {
-          "email": "abuse@m247.ro"
-        },
         "cap_reached": true
       },
       "expect": {
@@ -2426,9 +2393,7 @@
           "location",
           "tor",
           "relay",
-          "asn",
-          "company",
-          "abuse"
+          "asn"
         ],
         "empty": [
           "tor",
@@ -2468,7 +2433,9 @@
           "whois",
           "rwhois",
           "hosted_domains",
-          "trial_expired"
+          "trial_expired",
+          "company",
+          "abuse"
         ],
         "absentIn": {
           "location": [
@@ -2482,19 +2449,6 @@
             "geoname_id",
             "dma_code",
             "last_changed"
-          ],
-          "company": [
-            "type",
-            "country"
-          ],
-          "abuse": [
-            "name",
-            "phone",
-            "address",
-            "country",
-            "network",
-            "validated",
-            "unvalidated_since"
           ],
           "asn": [
             "type"
@@ -3201,8 +3155,8 @@
       }
     },
     {
-      "name": "asn-unlimited-answer",
-      "why": "An AS on Unlimited: the Open ASN row alone; every paid member is absent.",
+      "name": "asn-free-answer",
+      "why": "An AS on the free plan: the Open ASN row alone; every paid member is absent.",
       "call": "lookupAsn",
       "target": 9009,
       "status": 200,
@@ -3391,7 +3345,7 @@
     },
     {
       "name": "asn-cap-reached-answer",
-      "why": "An AS for a key on a paid plan past its organization's overage cap: Unlimited's fields with cap_reached true.",
+      "why": "An AS for a key on a paid plan past its organization's overage cap: the basics with cap_reached true.",
       "call": "lookupAsn",
       "target": 9009,
       "status": 200,
@@ -3440,8 +3394,8 @@
       }
     },
     {
-      "name": "domain-unlimited-answer",
-      "why": "A domain on Unlimited: whether it is registered and which record types it has; the records themselves, the network on each address, its co-hosted domains, its IP ranges, Disposable Domain, its home page, redirects and backlinks are absent.",
+      "name": "domain-free-answer",
+      "why": "A domain on the free plan: whether it is registered and which record types it has; the records themselves, the network on each address, its co-hosted domains, its IP ranges, Disposable Domain, its home page, redirects and backlinks are absent.",
       "call": "lookupDomain",
       "target": "example.com",
       "status": 200,
@@ -3635,7 +3589,7 @@
     },
     {
       "name": "domain-cap-reached-answer",
-      "why": "A domain for a key on a paid plan past its organization's overage cap: Unlimited's fields with cap_reached true.",
+      "why": "A domain for a key on a paid plan past its organization's overage cap: the basics with cap_reached true.",
       "call": "lookupDomain",
       "target": "example.com",
       "status": 200,
@@ -7630,14 +7584,7 @@
             "country": "RO",
             "rpki_status": "not_found"
           },
-          "company": {
-            "name": "M247 LTD Vienna Infrastructure",
-            "domain": "m247.ro"
-          },
-          "hostname": "",
-          "abuse": {
-            "email": "abuse@m247.ro"
-          }
+          "hostname": ""
         },
         "condition": {
           "is_hosting": true
@@ -7651,7 +7598,7 @@
       },
       {
         "name": "bot-flag-is-a-paid-member",
-        "why": "Unlimited does not serve is_bot, so a term on it can never match and is reported: a bot is a paid answer's.",
+        "why": "The free answer does not serve is_bot, so a term on it can never match and is reported: a bot is a paid answer's.",
         "body": {
           "ip": "146.70.116.130",
           "is_bogon": false,
@@ -7680,14 +7627,7 @@
             "country": "RO",
             "rpki_status": "not_found"
           },
-          "company": {
-            "name": "M247 LTD Vienna Infrastructure",
-            "domain": "m247.ro"
-          },
-          "hostname": "",
-          "abuse": {
-            "email": "abuse@m247.ro"
-          }
+          "hostname": ""
         },
         "condition": {
           "is_bot": true
@@ -7701,7 +7641,7 @@
       },
       {
         "name": "flag-on-every-plan-is-not-a-gap",
-        "why": "Unlimited serves is_anycast, so a false one is a real answer and nothing is reported.",
+        "why": "The free answer serves is_anycast, so a false one is a real answer and nothing is reported.",
         "body": {
           "ip": "146.70.116.130",
           "is_bogon": false,
@@ -7730,14 +7670,7 @@
             "country": "RO",
             "rpki_status": "not_found"
           },
-          "company": {
-            "name": "M247 LTD Vienna Infrastructure",
-            "domain": "m247.ro"
-          },
-          "hostname": "",
-          "abuse": {
-            "email": "abuse@m247.ro"
-          }
+          "hostname": ""
         },
         "condition": {
           "is_anycast": true
@@ -10512,14 +10445,7 @@
             "country": "RO",
             "rpki_status": "not_found"
           },
-          "company": {
-            "name": "M247 LTD Vienna Infrastructure",
-            "domain": "m247.ro"
-          },
-          "hostname": "",
-          "abuse": {
-            "email": "abuse@m247.ro"
-          }
+          "hostname": ""
         },
         "condition": {
           "resproxy": {
@@ -10566,14 +10492,7 @@
             "country": "RO",
             "rpki_status": "not_found"
           },
-          "company": {
-            "name": "M247 LTD Vienna Infrastructure",
-            "domain": "m247.ro"
-          },
-          "hostname": "",
-          "abuse": {
-            "email": "abuse@m247.ro"
-          }
+          "hostname": ""
         },
         "condition": {
           "resproxy": {
@@ -10620,14 +10539,7 @@
             "country": "RO",
             "rpki_status": "not_found"
           },
-          "company": {
-            "name": "M247 LTD Vienna Infrastructure",
-            "domain": "m247.ro"
-          },
-          "hostname": "",
-          "abuse": {
-            "email": "abuse@m247.ro"
-          }
+          "hostname": ""
         },
         "condition": {
           "resproxy": {
@@ -12901,7 +12813,7 @@
       },
       {
         "name": "location-country-matches",
-        "why": "Unlimited serves the country, so a country condition works without a key, and a code compares without regard to case.",
+        "why": "The free answer serves the country, so a country condition works without a key, and a code compares without regard to case.",
         "body": {
           "ip": "146.70.116.130",
           "is_bogon": false,
@@ -12930,14 +12842,7 @@
             "country": "RO",
             "rpki_status": "not_found"
           },
-          "company": {
-            "name": "M247 LTD Vienna Infrastructure",
-            "domain": "m247.ro"
-          },
-          "hostname": "",
-          "abuse": {
-            "email": "abuse@m247.ro"
-          }
+          "hostname": ""
         },
         "condition": {
           "location": {
@@ -12980,14 +12885,7 @@
             "country": "RO",
             "rpki_status": "not_found"
           },
-          "company": {
-            "name": "M247 LTD Vienna Infrastructure",
-            "domain": "m247.ro"
-          },
-          "hostname": "",
-          "abuse": {
-            "email": "abuse@m247.ro"
-          }
+          "hostname": ""
         },
         "condition": {
           "location": {
@@ -13033,14 +12931,7 @@
             "country": "RO",
             "rpki_status": "not_found"
           },
-          "company": {
-            "name": "M247 LTD Vienna Infrastructure",
-            "domain": "m247.ro"
-          },
-          "hostname": "",
-          "abuse": {
-            "email": "abuse@m247.ro"
-          }
+          "hostname": ""
         },
         "condition": {
           "location": {
@@ -13083,14 +12974,7 @@
             "country": "RO",
             "rpki_status": "not_found"
           },
-          "company": {
-            "name": "M247 LTD Vienna Infrastructure",
-            "domain": "m247.ro"
-          },
-          "hostname": "",
-          "abuse": {
-            "email": "abuse@m247.ro"
-          }
+          "hostname": ""
         },
         "condition": {
           "location": {
@@ -13256,7 +13140,7 @@
       },
       {
         "name": "paid-members-of-shared-objects-are-reported",
-        "why": "Each paid member the condition names is reported by its path, across a list.",
+        "why": "Each member the condition names that the answer lacks is reported, across a list: a paid member inside an object the basics carry by its path, and an object the basics leave out by its name.",
         "body": {
           "ip": "146.70.116.130",
           "is_bogon": false,
@@ -13285,14 +13169,7 @@
             "country": "RO",
             "rpki_status": "not_found"
           },
-          "company": {
-            "name": "M247 LTD Vienna Infrastructure",
-            "domain": "m247.ro"
-          },
-          "hostname": "",
-          "abuse": {
-            "email": "abuse@m247.ro"
-          }
+          "hostname": ""
         },
         "condition": [
           {
@@ -13309,14 +13186,14 @@
         "expect": {
           "blocked": false,
           "missing": [
-            "company.type",
+            "company",
             "location.region"
           ]
         }
       },
       {
         "name": "asn-rpki-status-on-every-plan",
-        "why": "Unlimited serves the AS's RPKI status and country since 2026-11-20, so a condition on either is evaluated, never reported missing.",
+        "why": "The free answer serves the AS's RPKI status and country, so a condition on either is evaluated, never reported missing.",
         "body": {
           "ip": "146.70.116.130",
           "is_bogon": false,
@@ -13345,14 +13222,7 @@
             "country": "RO",
             "rpki_status": "not_found"
           },
-          "company": {
-            "name": "M247 LTD Vienna Infrastructure",
-            "domain": "m247.ro"
-          },
-          "hostname": "",
-          "abuse": {
-            "email": "abuse@m247.ro"
-          }
+          "hostname": ""
         },
         "condition": {
           "asn": {
@@ -13366,7 +13236,7 @@
       },
       {
         "name": "asn-type-matches",
-        "why": "The network's type is a paid plan's: Unlimited does not serve it, so the term can never match and is reported by its path.",
+        "why": "The network's type is a paid plan's: the free answer does not serve it, so the term can never match and is reported by its path.",
         "body": {
           "ip": "146.70.116.130",
           "is_bogon": false,
@@ -13395,14 +13265,7 @@
             "country": "RO",
             "rpki_status": "not_found"
           },
-          "company": {
-            "name": "M247 LTD Vienna Infrastructure",
-            "domain": "m247.ro"
-          },
-          "hostname": "",
-          "abuse": {
-            "email": "abuse@m247.ro"
-          }
+          "hostname": ""
         },
         "condition": {
           "asn": {
@@ -13447,14 +13310,7 @@
             "country": "RO",
             "rpki_status": "not_found"
           },
-          "company": {
-            "name": "M247 LTD Vienna Infrastructure",
-            "domain": "m247.ro"
-          },
-          "hostname": "",
-          "abuse": {
-            "email": "abuse@m247.ro"
-          }
+          "hostname": ""
         },
         "condition": {
           "asn": {
@@ -13617,8 +13473,8 @@
         }
       },
       {
-        "name": "company-type-is-a-paid-member",
-        "why": "company is on every plan but its type is not.",
+        "name": "company-is-a-paid-member",
+        "why": "The free answer carries no company, so a term inside it can never match and is reported by the member the answer lacks.",
         "body": {
           "ip": "146.70.116.130",
           "is_bogon": false,
@@ -13647,14 +13503,7 @@
             "country": "RO",
             "rpki_status": "not_found"
           },
-          "company": {
-            "name": "M247 LTD Vienna Infrastructure",
-            "domain": "m247.ro"
-          },
-          "hostname": "",
-          "abuse": {
-            "email": "abuse@m247.ro"
-          }
+          "hostname": ""
         },
         "condition": {
           "company": {
@@ -13664,7 +13513,7 @@
         "expect": {
           "blocked": false,
           "missing": [
-            "company.type"
+            "company"
           ]
         }
       },
@@ -14011,7 +13860,7 @@
       },
       {
         "name": "carrier-detail-is-a-paid-member",
-        "why": "Unlimited serves neither is_carrier nor the carrier behind it, so each term can never match and both are reported.",
+        "why": "The free answer serves neither is_carrier nor the carrier behind it, so each term can never match and both are reported.",
         "body": {
           "ip": "146.70.116.130",
           "is_bogon": false,
@@ -14040,14 +13889,7 @@
             "country": "RO",
             "rpki_status": "not_found"
           },
-          "company": {
-            "name": "M247 LTD Vienna Infrastructure",
-            "domain": "m247.ro"
-          },
-          "hostname": "",
-          "abuse": {
-            "email": "abuse@m247.ro"
-          }
+          "hostname": ""
         },
         "condition": {
           "is_carrier": true,
@@ -15825,7 +15667,7 @@
     "cases": [
       {
         "name": "entitlement-plan-name",
-        "why": "The plan's name is what a client shows, and key is what it compares: the free plan's key is free and its name Unlimited. A binding that drops name leaves a client building one from the key, which a renamed plan then gets wrong.",
+        "why": "The plan's name is what a client shows, and key is what it compares: the free plan's key is free and its name Free. A binding that drops name leaves a client building one from the key, which a renamed plan then gets wrong.",
         "call": "myEntitlement",
         "answer": {
           "org_id": "85bb51e4-2eb6-4a31-8e4d-02ba8b98fe61",
@@ -15836,7 +15678,7 @@
           },
           "plan": {
             "key": "free",
-            "name": "Unlimited",
+            "name": "Free",
             "tier": "free"
           },
           "usage": {
@@ -15849,7 +15691,7 @@
         },
         "expect": {
           "plan.key": "free",
-          "plan.name": "Unlimited",
+          "plan.name": "Free",
           "plan.tier": "free"
         }
       },

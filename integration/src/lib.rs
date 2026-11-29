@@ -33,7 +33,7 @@ pub const PROBE_ASN: u32 = 112;
 pub const PROBE_DOMAIN: &str = "example.com";
 
 /// The one credential this suite has, a free-plan organization's. There is no
-/// plan ladder here: a keyless lookup is Unlimited's answer, the key's is its
+/// plan ladder here: a keyless lookup answers the basics, the key's is its
 /// plan's, and the databases a read-only key is licensed to exercise the rest.
 pub const KEY_SECRET: &str = "INTERNETDATA_STAGING_KEY";
 
@@ -92,8 +92,9 @@ pub async fn keyless_client_for(origin: &str) -> (Client, Arc<Recorder>) {
 }
 
 // The eight flags the crate holds `bool` until its next major: an answer that
-// leaves one out is held false, and one that leaves out the AS's `type` holds
-// it empty, the only members the client may hold unserved.
+// leaves one out is held false, one that leaves out the AS's `type` holds it
+// empty, and one that leaves out `company` or `abuse` holds the object with
+// every member empty, the only members the client may hold unserved.
 const HELD_FLAGS: [&str; 8] = [
     "is_bot",
     "is_carrier",
@@ -132,6 +133,16 @@ fn same_member(label: &str, path: &str, wire: &Value, held: &Value) {
                     }
                     if path == "the answer.asn" && name == "type" {
                         assert_eq!(value, &Value::from(""), "{label}: asn.type must read empty");
+                        continue;
+                    }
+                    if path == "the answer" && name == "company" {
+                        let empty = serde_json::json!({ "name": "", "domain": "" });
+                        assert_eq!(value, &empty, "{label}: company must read empty");
+                        continue;
+                    }
+                    if path == "the answer" && name == "abuse" {
+                        let empty = serde_json::json!({ "email": "" });
+                        assert_eq!(value, &empty, "{label}: abuse must read empty");
                         continue;
                     }
                     panic!("{label}: the client holds {path}.{name}, which the wire never served")

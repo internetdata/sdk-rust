@@ -16,13 +16,17 @@ use crate::models::LookupResponse;
 ///
 /// Eight flags are the exception, kept `bool` for the type they have always
 /// had: `is_bot`, `is_carrier`, `is_satellite`, `is_ssh`, `is_smtp`, `is_web`,
-/// `is_dns_resolver` and `is_bittorrent`. They are a paid plan's or the
-/// trial's, and an answer that leaves one out, Unlimited's, reads `false`, as
-/// it did before Unlimited stopped serving them (2026-11-26). The detail
-/// beside each (`result.bot`, `result.carrier`) tells the two apart: `None`
-/// where the plan lacks the flag, present where it is served. So is the AS's
-/// `type`, a `String` that reads `""` when your plan leaves it out. The next
-/// major makes them `Option`s.
+/// `is_dns_resolver` and `is_bittorrent`. They are a paid plan's or a free
+/// key's full answers', and an answer that leaves one out, the basics a lookup
+/// with no key gets, reads `false`. The detail beside each (`result.bot`,
+/// `result.carrier`) tells the two apart: `None` where the answer lacks the
+/// flag, present where it is served. So is the AS's `type`, a `String` that
+/// reads `""` when the answer leaves it out. So are the address's `company` and
+/// `abuse`, which read as an object with every member empty (`company.name`,
+/// `company.domain` and `abuse.email` are `""`): the basics carry neither. One
+/// that is served reads as served, and one that is `null`, no object or
+/// missing its own `name` and `domain` (the company) or `email` (the contact)
+/// fails the call. The next major makes them `Option`s.
 ///
 /// A detail object that is present but empty means the flag above it is false.
 /// A populated one always carries every one of its keys, empty values included.
@@ -35,8 +39,8 @@ use crate::models::LookupResponse;
 #[derive(Debug, Clone, PartialEq)]
 pub struct Lookup {
     /// The answer as it was served, with the wire's own optionality intact but
-    /// for the eight flags and `asn.type` above, which read `false` and `""`
-    /// when it left one out.
+    /// for the eight flags, `asn.type`, `company` and `abuse` above, which read
+    /// `false`, `""` and an empty object when it left one out.
     pub answer: LookupResponse,
 }
 
@@ -46,11 +50,12 @@ impl Lookup {
     }
 }
 
-/// The members a paid plan or the trial serves and Unlimited does not, held
-/// at the type they have always had until the next major, as JSON pointers
-/// into the wire answer: the eight flags the generator's `HELD_FLAGS` names,
-/// and the AS's type, which it holds beside them.
-pub(crate) const HELD: [&str; 9] = [
+/// The members a paid plan or a free key's full answers serve and the basics
+/// do not, held at the type they have always had until the next major, as JSON
+/// pointers into the wire answer: the eight flags the generator's `HELD_FLAGS`
+/// names, the AS's type, and the objects its `HELD_OBJECTS` names, which it
+/// holds beside them.
+pub(crate) const HELD: [&str; 11] = [
     "/is_bot",
     "/is_carrier",
     "/is_satellite",
@@ -60,10 +65,12 @@ pub(crate) const HELD: [&str; 9] = [
     "/is_dns_resolver",
     "/is_bittorrent",
     "/asn/type",
+    "/company",
+    "/abuse",
 ];
 
 /// A [`Lookup`] and which held members its wire answer left out. The public
-/// value reads those `false` or `""`; the middleware reads them as absent,
+/// value reads those `false`, `""` or empty; the middleware reads them as absent,
 /// which is what makes a condition on one report the plan gap instead of
 /// never matching quietly. It is what the cache and the requests in flight
 /// hold, so a cached answer keeps what the wire said.

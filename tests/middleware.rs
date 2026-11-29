@@ -75,7 +75,7 @@ async fn serving(stub: &Stub, options: Options) -> Core {
 }
 
 // A served answer carries every member the spec requires, so a test's own members
-// go over Unlimited's answer rather than standing alone.
+// go over the basics' answer rather than standing alone.
 fn answer(ip: &str, body: serde_json::Value) -> (String, Route) {
     let mut merged = answer_value(ip);
     for (k, v) in body.as_object().expect("an object") {
@@ -131,8 +131,20 @@ async fn corpus_conditions() {
             case.name,
             case.why
         );
-        for member in &case.expect.missing {
-            assert!(reported[0].contains(member), "{}: {}", case.name, case.why);
+        // The members the warning names are exactly the expected ones: a path
+        // that merely contains one of them (`company.type` for `company`) is
+        // another member reported.
+        if let Some(warning) = reported.first() {
+            let listed = warning
+                .split("block_condition names ")
+                .nth(1)
+                .and_then(|rest| rest.split(", which your plan").next())
+                .unwrap_or_else(|| panic!("{}: no listing in {warning}", case.name));
+            let mut named: Vec<&str> = listed.split(", ").collect();
+            let mut expected: Vec<&str> = case.expect.missing.iter().map(String::as_str).collect();
+            named.sort_unstable();
+            expected.sort_unstable();
+            assert_eq!(named, expected, "{}: {}", case.name, case.why);
         }
     }
 }
@@ -163,7 +175,7 @@ async fn enriches_without_blocking_when_no_condition_is_configured() {
 }
 
 /// An upper bound is met by a zero, so only it tells an absent member from its
-/// zero value: Unlimited's answer carries no latitude and no resproxy.
+/// zero value: the basics' answer carries no latitude and no resproxy.
 #[tokio::test]
 async fn an_upper_bound_on_a_member_the_answer_does_not_carry_never_matches() {
     let stub = Stub::start([answer(PUBLIC_IP, json!({}))]).await;
@@ -235,8 +247,9 @@ async fn a_condition_on_is_bot_blocks_a_bots_address() {
     );
 }
 
-// The eight flags a paid plan or the trial serves and Unlimited does not: held at
-// their public `bool` until the next major, which reads an absent one false.
+// The eight flags a paid plan or a free key's full answers serve and the basics
+// do not: held at their public `bool` until the next major, which reads an
+// absent one false.
 const PAID_FLAGS: [&str; 8] = [
     "is_bot",
     "is_carrier",
@@ -248,11 +261,11 @@ const PAID_FLAGS: [&str; 8] = [
     "is_bittorrent",
 ];
 
-/// The core reads the wire, never the held false: on an Unlimited answer a
+/// The core reads the wire, never the held false: on a basics answer a
 /// condition on one of the eight is a plan gap, on the first request and from the
 /// cache, and a flag the answer serves is judged as served, false included.
 #[tokio::test]
-async fn a_condition_on_a_paid_flag_reports_the_plan_gap_on_unlimited() {
+async fn a_condition_on_a_paid_flag_reports_the_plan_gap_on_the_basics() {
     for flag in PAID_FLAGS {
         let stub = Stub::start([
             answer(PUBLIC_IP, json!({})),
@@ -294,11 +307,11 @@ async fn a_condition_on_a_paid_flag_reports_the_plan_gap_on_unlimited() {
 }
 
 /// The network's type is a paid plan's, held `String` and read empty when it is
-/// absent: the core reads the wire, so on an Unlimited answer a condition on it
+/// absent: the core reads the wire, so on a basics answer a condition on it
 /// is a plan gap named by its path, on the first request and from the cache, and
 /// a type the answer serves is judged as served.
 #[tokio::test]
-async fn a_condition_on_the_networks_type_reports_the_plan_gap_on_unlimited() {
+async fn a_condition_on_the_networks_type_reports_the_plan_gap_on_the_basics() {
     let stub = Stub::start([
         answer(PUBLIC_IP, json!({})),
         answer(
@@ -348,6 +361,74 @@ async fn a_condition_on_the_networks_type_reports_the_plan_gap_on_unlimited() {
     assert!(Req::from("66.249.66.1").evaluate(&strict).await.expect("evaluate").blocked);
     let other = Req::from("66.249.66.2").evaluate(&strict).await.expect("a served type");
     assert!(!other.blocked, "another served type is judged as served");
+}
+
+/// The company and the abuse contact are a paid plan's and a free key's full
+/// answers', held as empty objects and read from the wire: on a basics answer a
+/// condition on a term inside one reports the OBJECT's name, never the term's
+/// path, on the first request and from the cache, and never matches; an answer
+/// that serves the object is judged as served.
+#[tokio::test]
+async fn a_condition_inside_company_or_abuse_reports_the_object_on_the_basics() {
+    let served = [
+        (
+            "company",
+            "type",
+            "hosting",
+            json!({ "name": "M247", "domain": "m247.ro", "type": "hosting" }),
+            json!({ "name": "Acme", "domain": "acme.example", "type": "business" }),
+        ),
+        (
+            "abuse",
+            "name",
+            "Abuse Desk",
+            json!({ "email": "abuse@m247.ro", "name": "Abuse Desk" }),
+            json!({ "email": "abuse@acme.example", "name": "Someone Else" }),
+        ),
+    ];
+    for (object, term, want, matching, other) in served {
+        let stub = Stub::start([
+            answer(PUBLIC_IP, json!({})),
+            answer("66.249.66.1", json!({ object: matching })),
+            answer("66.249.66.2", json!({ object: other })),
+        ])
+        .await;
+        let (seen, warn) = warnings();
+        let core = |on: OnMissingField| {
+            let client = stub.client().retries(0).build().expect("build");
+            Core::new(
+                Options::new()
+                    .client(client)
+                    .block_condition(vec![Condition::from([(
+                        object,
+                        Condition::from([(term, want)]),
+                    )])])
+                    .on_missing_field(on)
+                    .on_warn(warn.clone()),
+            )
+            .expect("core")
+        };
+
+        let strict = core(OnMissingField::Fail);
+        for round in ["first", "cached"] {
+            let err = Req::from(PUBLIC_IP).evaluate(&strict).await.expect_err(round);
+            let message = err.to_string();
+            assert!(message.contains(&format!("names {object},")), "{object}, {round}: {message}");
+            assert!(!message.contains(&format!("{object}.{term}")), "{object}, {round}: {message}");
+        }
+        assert_eq!(stub.count(), 1, "{object}: the second request was not a cache hit");
+
+        let lenient = core(OnMissingField::Warn);
+        for _ in 0..2 {
+            let found = Req::from(PUBLIC_IP).evaluate(&lenient).await.expect("evaluate");
+            assert!(!found.blocked, "{object}: an object the answer lacks never matches");
+        }
+        assert_eq!(seen.lock().unwrap().len(), 1, "{object}: warned once");
+
+        assert!(Req::from("66.249.66.1").evaluate(&strict).await.expect("evaluate").blocked);
+        let unmatched = Req::from("66.249.66.2").evaluate(&strict).await.expect("a served object");
+        assert!(!unmatched.blocked, "{object}: another served object is judged as served");
+    }
 }
 
 #[tokio::test]
