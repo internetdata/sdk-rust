@@ -242,6 +242,20 @@
         "kind": "server_error",
         "retryable": true
       }
+    },
+    {
+      "name": "error-wins-over-rc",
+      "status": 403,
+      "headers": {},
+      "body": {
+        "error": "source address not allowed for this API key",
+        "rc": "NOT_LICENSED"
+      },
+      "expect": {
+        "kind": "forbidden",
+        "retryable": false,
+        "message": "source address not allowed for this API key"
+      }
     }
   ],
   "standings": [
