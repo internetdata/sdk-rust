@@ -69,6 +69,7 @@ SELECTED="${SELECTED}:CarrierDetail:SatelliteDetail:SshDetail:SmtpDetail:DnsReso
 SELECTED="${SELECTED}:BitTorrentDetail:DisposableDetail"
 SELECTED="${SELECTED}:DomainHost:CohostedDomains:DomainWeb:DomainWebLinks:DomainRedirects:DomainBacklinks"
 SELECTED="${SELECTED}:BotDetail:UserAgentVerdict"
+SELECTED="${SELECTED}:ReverseIp:ReverseAsn:DomainReverseIp:DomainReverseNs:DomainReverseMx:DomainCompany"
 
 rm -rf .gen
 mkdir -p .gen/spec
@@ -138,6 +139,21 @@ perl -0777 -pi -e '
     s/(#\[serde\(rename = "type")(, skip_serializing_if = "Option::is_none"\)\]\s+pub r#type: Option<String>,)/$1, default, deserialize_with = "crate::present::not_null"$2/
         or die "Asn.type is no optional String member: teach this script its shape\n";
 ' src/generated/models/asn.rs
+
+# Spec 2026.12.02 deprecated `hosted_domains` and `cohosted_domains`, which the
+# generator drops on the way to a Rust field. Each is marked `#[deprecated]`,
+# naming the member that replaces it; the generated `new()` still names the
+# field, so it allows the lint. A field in another shape stops the script.
+for entry in lookup_response:hosted_domains:reverse_ip asn_lookup_response:hosted_domains:reverse_asn domain_lookup_response:cohosted_domains:reverse_ip; do
+    IFS=: read -r file member replacement <<<"$entry"
+    MEMBER="$member" REPLACEMENT="$replacement" perl -0777 -pi -e '
+        my ($m, $r) = @ENV{qw(MEMBER REPLACEMENT)};
+        s/(\n)(    #\[serde\(rename = "$m", skip_serializing_if = "Option::is_none"\)\]\n    pub $m: )/$1    #[deprecated(note = "use `$r`")]\n$2/
+            or die "$m is no optional member to deprecate: teach this script its shape\n";
+        s/\n(    pub fn new\()/\n    #[allow(deprecated)]\n$1/
+            or die "no new() to allow the deprecated member in: teach this script its shape\n";
+    ' "src/generated/models/$file.rs"
+done
 
 # Every date member reads through src/dates.rs, which takes only the form the
 # spec's `format` names: chrono's own serde reader is a relaxed one, and took

@@ -1213,10 +1213,12 @@ fn assert_timed_out(call: &str, err: &Error) {
     assert!(err.message().contains("timed out"), "{call}: {}", err.message());
 }
 
-/// A paid domain answer's network on each address, co-hosted domains, home
-/// page, redirects and backlinks are read as served, and each is `None` on the
-/// free plan rather than an empty value.
+/// A paid domain answer's network on each address, reverse IP, nameserver and
+/// mail server domains, company, home page, redirects and backlinks are read as
+/// served, and each is `None` on the free plan rather than an empty value. The
+/// deprecated `cohosted_domains` still reads as it did.
 #[tokio::test]
+#[allow(deprecated)]
 async fn a_paid_domain_answers_hosting_page_and_links_are_read() {
     let corpus = support::corpus::load();
     let body = |name: &str| {
@@ -1236,11 +1238,27 @@ async fn a_paid_domain_answers_hosting_page_and_links_are_read() {
     assert_eq!(hosting[1].ip, "2001:db8::10");
     assert_eq!(hosting[1].asn.prefix, "2001:db8::/32");
     assert_eq!(hosting[0].asn.asn, 64496);
+    let reverse_ip = paid.reverse_ip.expect("reverse_ip");
+    assert_eq!(
+        (reverse_ip.ip.as_str(), reverse_ip.total, reverse_ip.domains.len()),
+        ("192.0.2.10", 3, 3)
+    );
     let cohosted = paid.cohosted_domains.expect("cohosted_domains");
     assert_eq!(
         (cohosted.ip.as_str(), cohosted.total, cohosted.domains.len()),
         ("192.0.2.10", 3, 3)
     );
+    let reverse_ns = paid.reverse_ns.expect("reverse_ns");
+    assert_eq!((reverse_ns.total, reverse_ns.domains.len()), (0, 0));
+    let reverse_mx = paid.reverse_mx.expect("reverse_mx");
+    assert_eq!(reverse_mx.total, 1);
+    assert_eq!(reverse_mx.domains, ["example.net"]);
+    let company = paid.company.expect("company");
+    assert_eq!(
+        (company.name.as_str(), company.domain.as_str(), company.r#type.as_str()),
+        ("Example Corp", "example.com", "business")
+    );
+    assert_eq!(company.country, "US");
     let web = paid.web.expect("web");
     assert_eq!(web.url, "https://example.com/");
     assert_eq!(web.title, "Example Domain");
@@ -1255,20 +1273,24 @@ async fn a_paid_domain_answers_hosting_page_and_links_are_read() {
 
     let free = client.lookup_domain("example.com").await.expect("free");
     assert!(free.hosting.is_none(), "hosting");
+    assert!(free.reverse_ip.is_none(), "reverse_ip");
     assert!(free.cohosted_domains.is_none(), "cohosted_domains");
+    assert!(free.reverse_ns.is_none(), "reverse_ns");
+    assert!(free.reverse_mx.is_none(), "reverse_mx");
+    assert!(free.company.is_none(), "company");
     assert!(free.web.is_none(), "web");
     assert!(free.redirects.is_none(), "redirects");
     assert!(free.backlinks.is_none(), "backlinks");
 }
 
-/// One of the five paid domain members served short of a member it requires,
-/// or holding the wrong type, is the answer unreadable, retried like an
-/// outage, never an answer with a zero standing in.
+/// One of the paid domain members served short of a member it requires, or
+/// holding the wrong type, is the answer unreadable, retried like an outage,
+/// never an answer with a zero standing in.
 #[tokio::test]
 async fn a_paid_domain_member_it_cannot_read_is_a_retried_server_error() {
     let corpus = support::corpus::load();
     let paid = corpus.lookup.iter().find(|c| c.name == "domain-paid-answer").expect("case");
-    let broken: [(&str, &str, serde_json::Value); 7] = [
+    let broken: [(&str, &str, serde_json::Value); 13] = [
         ("a hosting entry short of its asn", "hosting", serde_json::json!([{"ip": "192.0.2.10"}])),
         (
             "a hosting entry's asn short of a key",
@@ -1280,6 +1302,24 @@ async fn a_paid_domain_member_it_cannot_read_is_a_retried_server_error() {
             "cohosted_domains",
             serde_json::json!({"ip": "192.0.2.10", "total": "3", "domains": []}),
         ),
+        (
+            "reverse_ip total a string",
+            "reverse_ip",
+            serde_json::json!({"ip": "192.0.2.10", "total": "3", "domains": []}),
+        ),
+        (
+            "reverse_ip short of its ip",
+            "reverse_ip",
+            serde_json::json!({"total": 3, "domains": []}),
+        ),
+        ("reverse_ns short of total", "reverse_ns", serde_json::json!({"domains": []})),
+        ("reverse_mx domains null", "reverse_mx", serde_json::json!({"total": 0, "domains": null})),
+        (
+            "company short of its country",
+            "company",
+            serde_json::json!({"name": "Example Corp", "domain": "example.com", "type": "business"}),
+        ),
+        ("company a string", "company", serde_json::json!("Example Corp")),
         (
             "web short of its links",
             "web",
@@ -1308,6 +1348,105 @@ async fn a_paid_domain_member_it_cannot_read_is_a_retried_server_error() {
         );
         let client = stub.client().no_cache().retries(1).build().expect("build");
         let err = client.lookup_domain("example.com").await.expect_err(name);
+        assert_eq!(err.kind(), ErrorKind::ServerError, "{name}: {err}");
+        assert_eq!(err.status(), Some(200), "{name}: the status");
+        assert_eq!(stub.count(), 2, "{name}: retried like an outage");
+    }
+}
+
+/// A paid address answer and an AS's carry `reverse_ip` and `reverse_asn` as
+/// served, the deprecated `hosted_domains` beside each, equal; a bogon's carries
+/// both, empty.
+#[tokio::test]
+#[allow(deprecated)]
+async fn a_paid_answer_reads_the_reverse_members_beside_their_deprecated_twins() {
+    let corpus = support::corpus::load();
+    let body =
+        |name: &str| corpus.lookup.iter().find(|c| c.name == name).expect(name).body.to_string();
+    let stub = Stub::start([
+        ("/1.1.1.1".to_owned(), Route::ok(body("paid-services"))),
+        ("/asn/9009".to_owned(), Route::ok(body("asn-paid-answer"))),
+    ])
+    .await;
+    let client = stub.client().no_cache().build().expect("build");
+
+    let address = client.lookup("1.1.1.1").await.expect("the address");
+    let reverse = address.reverse_ip.as_ref().expect("reverse_ip");
+    assert_eq!(reverse.total, 23427);
+    assert_eq!(reverse.domains.as_ref().map(Vec::len), Some(10));
+    assert_eq!(reverse.domains.as_ref().map(|d| d[1].as_str()), Some("vetusware.com"));
+    let twin = address.hosted_domains.as_ref().expect("hosted_domains");
+    assert_eq!((twin.total, &twin.domains), (reverse.total, &reverse.domains));
+
+    let asn = client.lookup_asn(9009).await.expect("the AS");
+    let reverse = asn.reverse_asn.as_ref().expect("reverse_asn");
+    assert_eq!(reverse.total, 51759);
+    assert_eq!(
+        reverse.domains.as_deref(),
+        Some(&["fotopedia.com".to_owned(), "kissfm.ro".to_owned()][..])
+    );
+    let twin = asn.hosted_domains.as_ref().expect("hosted_domains");
+    assert_eq!((twin.total, &twin.domains), (reverse.total, &reverse.domains));
+
+    let bogon = client.lookup("10.0.0.1").await.expect("a bogon");
+    let reverse = bogon.reverse_ip.as_ref().expect("a bogon's reverse_ip");
+    assert_eq!((reverse.total, reverse.domains.as_deref()), (0, Some(&[][..])));
+}
+
+/// `reverse_ip` served short of its `total`, or with a wrong type, and
+/// `reverse_asn` the same, are an unreadable answer, retried like an outage.
+#[tokio::test]
+async fn a_reverse_member_it_cannot_read_is_a_retried_server_error() {
+    let corpus = support::corpus::load();
+    let case = |name: &str| corpus.lookup.iter().find(|c| c.name == name).expect(name).body.clone();
+    let broken = [
+        (
+            "reverse_ip short of total",
+            "/1.1.1.1",
+            "paid-services",
+            "reverse_ip",
+            serde_json::json!({"domains": []}),
+        ),
+        (
+            "reverse_ip total a string",
+            "/1.1.1.1",
+            "paid-services",
+            "reverse_ip",
+            serde_json::json!({"total": "1", "domains": []}),
+        ),
+        (
+            "reverse_ip domains holding a number",
+            "/1.1.1.1",
+            "paid-services",
+            "reverse_ip",
+            serde_json::json!({"total": 1, "domains": [7]}),
+        ),
+        (
+            "reverse_asn short of total",
+            "/asn/9009",
+            "asn-paid-answer",
+            "reverse_asn",
+            serde_json::json!({"domains": []}),
+        ),
+        (
+            "reverse_asn total a string",
+            "/asn/9009",
+            "asn-paid-answer",
+            "reverse_asn",
+            serde_json::json!({"total": "2", "domains": []}),
+        ),
+    ];
+    for (name, path, answer, member, value) in broken {
+        let mut body = case(answer);
+        body[member] = value;
+        let stub = Stub::start([]).await;
+        stub.sequence(path, [Route::ok(body.to_string()), Route::ok(body.to_string())]);
+        let client = stub.client().no_cache().retries(1).build().expect("build");
+        let err = match path {
+            "/asn/9009" => client.lookup_asn(9009).await.map(drop),
+            _ => client.lookup("1.1.1.1").await.map(drop),
+        }
+        .expect_err(name);
         assert_eq!(err.kind(), ErrorKind::ServerError, "{name}: {err}");
         assert_eq!(err.status(), Some(200), "{name}: the status");
         assert_eq!(stub.count(), 2, "{name}: retried like an outage");

@@ -116,16 +116,17 @@ pub use models::user_agent_verdict::Verdict;
 pub use models::{
     AbuseContact, Asn, BitTorrentDetail, BotDetail, CarrierDetail, ClassDetail, Company,
     DnsResolverDetail, HostedDomains, Location, LookupResponse, ProxyDetail, PubproxyDetail,
-    Rwhois, SatelliteDetail, SmtpDetail, SshDetail, UserAgentVerdict, WebDetail, Whois,
+    ReverseIp, Rwhois, SatelliteDetail, SmtpDetail, SshDetail, UserAgentVerdict, WebDetail, Whois,
 };
-pub use models::{AsnHostedDomains, AsnLookupResponse, AsnPrefix};
+pub use models::{AsnHostedDomains, AsnLookupResponse, AsnPrefix, ReverseAsn};
 pub use models::{
     Checksums, ChecksumsResponse, Database, DatabaseMetadata, DatabaseMetadataColumn,
     DatabaseVersion, Download,
 };
 pub use models::{
     CohostedDomains, DisposableDetail, DnsAddressRecord, DnsCnameRecord, DnsMxRecord, DnsNsRecord,
-    DomainBacklinks, DomainDns, DomainHost, DomainIpRange, DomainIpRanges, DomainLookupResponse,
-    DomainRedirects, DomainWeb, DomainWebLinks,
+    DomainBacklinks, DomainCompany, DomainDns, DomainHost, DomainIpRange, DomainIpRanges,
+    DomainLookupResponse, DomainRedirects, DomainReverseIp, DomainReverseMx, DomainReverseNs,
+    DomainWeb, DomainWebLinks,
 };
 pub use models::{DatabaseFormat, Standing};

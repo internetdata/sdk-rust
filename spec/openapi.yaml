@@ -13,7 +13,7 @@ info:
     email: support@internetdata.io
     url: https://internetdata.io
   termsOfService: https://internetdata.io/terms
-  version: 2026.11.29
+  version: 2026.12.02
 servers:
   - url: https://internetdata.io
 tags:
@@ -1095,6 +1095,9 @@ paths:
                       source: ''
                       domain: ''
                       abuse_email: ''
+                    reverse_ip:
+                      total: 0
+                      domains: []
                     hosted_domains:
                       total: 0
                       domains: []
@@ -1240,6 +1243,9 @@ paths:
                       source: ''
                       domain: ''
                       abuse_email: ''
+                    reverse_ip:
+                      total: 0
+                      domains: []
                     hosted_domains:
                       total: 0
                       domains: []
@@ -1385,6 +1391,19 @@ paths:
                       source: ''
                       domain: ''
                       abuse_email: ''
+                    reverse_ip:
+                      total: 23427
+                      domains:
+                        - lomalinda-ca.gov
+                        - vetusware.com
+                        - rentspb.com
+                        - getshifter.net
+                        - worldteach.org
+                        - anne-sexton.net
+                        - greatukrainians.com.ua
+                        - getusinfo.com
+                        - medicinanet.com.br
+                        - imgup.net
                     hosted_domains:
                       total: 23427
                       domains:
@@ -1520,6 +1539,9 @@ paths:
                       source: ''
                       domain: ''
                       abuse_email: ''
+                    reverse_ip:
+                      total: 0
+                      domains: []
                     hosted_domains:
                       total: 0
                       domains: []
@@ -1655,6 +1677,9 @@ paths:
                       source: ''
                       domain: ''
                       abuse_email: ''
+                    reverse_ip:
+                      total: 0
+                      domains: []
                     hosted_domains:
                       total: 0
                       domains: []
@@ -2072,6 +2097,11 @@ paths:
                     downstreams:
                       - 3210
                       - 3503
+                    reverse_asn:
+                      total: 51759
+                      domains:
+                        - fotopedia.com
+                        - kissfm.ro
                     hosted_domains:
                       total: 51759
                       domains:
@@ -2218,13 +2248,13 @@ paths:
         100 a type, the network announcing each address, the other domains on its first IPv4
         address, the
 
-        organization's IP ranges, whether it is a disposable email domain, what its home page says
-        of itself and
+        domains naming it their nameserver or mail server, the company IP Company names by it, the
+        organization's
 
-        links to, and the domains whose home page redirects or links to it. An internationalized
-        name is answered
+        IP ranges, whether it is a disposable email domain, what its home page says of itself and
+        links to, and the domains whose home page
 
-        under its punycode spelling.
+        redirects or links to it. An internationalized name is answered under its punycode spelling.
       parameters:
         - in: path
           name: domain
@@ -2300,6 +2330,13 @@ paths:
                           prefix: 2001:db8::/32
                           country: US
                           rpki_status: valid
+                    reverse_ip:
+                      ip: 192.0.2.10
+                      total: 3
+                      domains:
+                        - example.net
+                        - example.org
+                        - shop.example
                     cohosted_domains:
                       ip: 192.0.2.10
                       total: 3
@@ -2307,6 +2344,18 @@ paths:
                         - example.net
                         - example.org
                         - shop.example
+                    reverse_ns:
+                      total: 0
+                      domains: []
+                    reverse_mx:
+                      total: 1
+                      domains:
+                        - example.net
+                    company:
+                      name: Example Corp
+                      domain: example.com
+                      type: business
+                      country: US
                     ip_ranges:
                       domain: example.com
                       redirects_to: ''
@@ -2616,6 +2665,9 @@ paths:
                           source: ''
                           domain: ''
                           abuse_email: ''
+                        reverse_ip:
+                          total: 0
+                          domains: []
                         hosted_domains:
                           total: 0
                           domains: []
@@ -4005,8 +4057,15 @@ components:
           $ref: '#/components/schemas/Whois'
         rwhois:
           $ref: '#/components/schemas/Rwhois'
+        reverse_ip:
+          $ref: '#/components/schemas/ReverseIp'
         hosted_domains:
-          $ref: '#/components/schemas/HostedDomains'
+          allOf:
+            - $ref: '#/components/schemas/HostedDomains'
+          deprecated: true
+          description: >-
+            `reverse_ip` under its name before 2026-12-02, the same object, served beside it until
+            the next major version.
         user_agent:
           allOf:
             - $ref: '#/components/schemas/UserAgentVerdict'
@@ -4636,6 +4695,23 @@ components:
       description: >-
         IP RWHOIS's most specific network covering the address. On a paid plan or a free key's full
         answers.
+    ReverseIp:
+      type: object
+      properties:
+        total:
+          type: integer
+          description: How many registered domains resolve to the address.
+        domains:
+          type: array
+          items:
+            type: string
+          description: Up to 10 of them, the most popular first; `[]` when none does.
+      required:
+        - total
+      description: >-
+        From Reverse IP: how many registered domains resolve to the address, and the 10 most
+        popular. Its database lists up to 1,000 an address. On a paid plan or a free key's full
+        answers.
     HostedDomains:
       type: object
       properties:
@@ -4650,9 +4726,24 @@ components:
       required:
         - total
       description: >-
-        From IP Hosted Domains: how many registered domains resolve to the address, and the 10 most
-        popular. Its database lists up to 1,000 an address. On a paid plan or a free key's full
-        answers.
+        The shape of the deprecated `hosted_domains`: the same as `ReverseIp`, the shape of the
+        member that replaces it.
+    ReverseAsn:
+      type: object
+      properties:
+        total:
+          type: integer
+          description: How many registered domains resolve to an address the AS announces.
+        domains:
+          type: array
+          items:
+            type: string
+          description: Up to 10 of them, the most popular first; `[]` when none does.
+      required:
+        - total
+      description: >-
+        From Reverse ASN: how many registered domains the AS hosts, and the 10 most popular. Its
+        database lists up to 1,000 an AS. On a paid plan or a free key's full answers.
     AsnHostedDomains:
       type: object
       properties:
@@ -4667,8 +4758,8 @@ components:
       required:
         - total
       description: >-
-        From ASN Hosted Domains: how many registered domains the AS hosts, and the 10 most popular.
-        Its database lists up to 1,000 an AS. On a paid plan or a free key's full answers.
+        The shape of the deprecated `hosted_domains`: the same as `ReverseAsn`, the shape of the
+        member that replaces it.
     AsnLookupResponse:
       type: object
       properties:
@@ -4763,8 +4854,15 @@ components:
           items:
             type: integer
           description: Those AS numbers, ascending, up to 20000. On a paid plan or a free key's full answers.
+        reverse_asn:
+          $ref: '#/components/schemas/ReverseAsn'
         hosted_domains:
-          $ref: '#/components/schemas/AsnHostedDomains'
+          allOf:
+            - $ref: '#/components/schemas/AsnHostedDomains'
+          deprecated: true
+          description: >-
+            `reverse_asn` under its name before 2026-12-02, the same object, served beside it until
+            the next major version.
         cap_reached:
           type: boolean
           description: >-
@@ -4852,8 +4950,21 @@ components:
           description: >-
             The network announcing each address in `dns.a` and then `dns.aaaa`, from IP ASN; `[]`
             where it resolves to none. On a paid plan or a free key's full answers.
+        reverse_ip:
+          $ref: '#/components/schemas/DomainReverseIp'
         cohosted_domains:
-          $ref: '#/components/schemas/CohostedDomains'
+          allOf:
+            - $ref: '#/components/schemas/CohostedDomains'
+          deprecated: true
+          description: >-
+            `reverse_ip` under its name before 2026-12-02, the same object, served beside it until
+            the next major version.
+        reverse_ns:
+          $ref: '#/components/schemas/DomainReverseNs'
+        reverse_mx:
+          $ref: '#/components/schemas/DomainReverseMx'
+        company:
+          $ref: '#/components/schemas/DomainCompany'
         ip_ranges:
           $ref: '#/components/schemas/DomainIpRanges'
         disposable:
@@ -4899,6 +5010,29 @@ components:
         - ip
         - asn
       description: An address the domain resolves to and the network announcing it.
+    DomainReverseIp:
+      type: object
+      properties:
+        ip:
+          type: string
+          description: The domain's first IPv4 address, `''` where it has none.
+        total:
+          type: integer
+          description: How many other registered domains resolve to it.
+        domains:
+          type: array
+          items:
+            type: string
+          description: >-
+            Up to 10 of them, the most popular first, the domain itself left out; `[]` when none
+            does.
+      required:
+        - ip
+        - total
+        - domains
+      description: >-
+        From Reverse IP: the other registered domains on the domain's first IPv4 address, how many
+        and the 10 most popular. On a paid plan or a free key's full answers.
     CohostedDomains:
       type: object
       properties:
@@ -4920,8 +5054,71 @@ components:
         - total
         - domains
       description: >-
-        From IP Hosted Domains: the other registered domains on the domain's first IPv4 address, how
-        many and the 10 most popular. On a paid plan or a free key's full answers.
+        The shape of the deprecated `cohosted_domains`: the same as `DomainReverseIp`, the shape of
+        the member that replaces it.
+    DomainReverseNs:
+      type: object
+      properties:
+        total:
+          type: integer
+          description: How many other registered domains name this one in their own NS records.
+        domains:
+          type: array
+          items:
+            type: string
+          description: >-
+            Up to 10 of them, the most popular first, the domain itself left out; `[]` when none
+            does.
+      required:
+        - total
+        - domains
+      description: >-
+        From Reverse NS: the registered domains using the domain as their nameserver, how many and
+        the 10 most popular. On a paid plan or a free key's full answers.
+    DomainReverseMx:
+      type: object
+      properties:
+        total:
+          type: integer
+          description: How many other registered domains name this one in their own MX records.
+        domains:
+          type: array
+          items:
+            type: string
+          description: >-
+            Up to 10 of them, the most popular first, the domain itself left out; `[]` when none
+            does.
+      required:
+        - total
+        - domains
+      description: >-
+        From Reverse MX: the registered domains using the domain as their mail server, how many and
+        the 10 most popular. On a paid plan or a free key's full answers.
+    DomainCompany:
+      type: object
+      properties:
+        name:
+          type: string
+          description: >-
+            The company, by the name most of its addresses carry in IP Company; `''` when IP Company
+            names none by the domain.
+        domain:
+          type: string
+          description: Its domain, the registrable one when the domain looked up is a subdomain of it.
+        type:
+          type: string
+          description: 'What kind of organization: hosting, isp, business, education, government.'
+        country:
+          type: string
+          description: ISO 3166 country code, the one most of its addresses carry.
+      required:
+        - name
+        - domain
+        - type
+        - country
+      description: >-
+        The company IP Company names by the domain, else by its registrable domain: the same company
+        an address lookup shows for its addresses. On a paid plan or a free key's full answers.
     DomainWeb:
       type: object
       properties:
