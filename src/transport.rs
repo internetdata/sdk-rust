@@ -269,7 +269,7 @@ pub(crate) fn encode_path_segment(segment: &str) -> String {
 }
 
 /// `Retry-After` is seconds or an HTTP date. Its ABSENCE on a 429 is what makes
-/// that 429 a spent allowance rather than a throttle, so a header that will not
+/// that 429 a spent quota rather than a throttle, so a header that will not
 /// parse reads as absent rather than as zero.
 fn parse_retry_after(headers: &HeaderMap) -> Option<Duration> {
     let value = headers.get(RETRY_AFTER)?.to_str().ok()?.trim().to_owned();

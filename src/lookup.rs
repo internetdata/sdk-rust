@@ -7,9 +7,8 @@ use crate::models::LookupResponse;
 
 /// What a lookup answers.
 ///
-/// An `Option` member is one your plan does not include, or one the answer
-/// leaves out because your key's allowance is used up. It never means "we could
-/// not check", so `None` and `Some(false)` are genuinely different answers:
+/// An `Option` member is one your plan does not include. It never means "we
+/// could not check", so `None` and `Some(false)` are genuinely different answers:
 /// `None` is "not in this answer", `Some(false)` is "checked, and no". This is
 /// the single most important semantic in the library, and it is why every
 /// member an answer can leave out is an `Option`, the paid ones inside a shared
@@ -18,7 +17,7 @@ use crate::models::LookupResponse;
 /// That holds for the eight flags `is_bot`, `is_carrier`, `is_satellite`,
 /// `is_ssh`, `is_smtp`, `is_web`, `is_dns_resolver` and `is_bittorrent`, for the
 /// AS's `type`, and for the address's `company` and `abuse`: each is `None` when
-/// the answer leaves it out, which the basics a lookup with no key gets do.
+/// the answer leaves it out, which the basics a free key gets do.
 /// One that is served is read as served, and one that is `null`, no object or
 /// missing its own `name` and `domain` (the company) or `email` (the contact)
 /// fails the call.
@@ -26,8 +25,9 @@ use crate::models::LookupResponse;
 /// A detail object that is present but empty means the flag above it is false.
 /// A populated one always carries every one of its keys, empty values included.
 ///
-/// An answer that carries `cap_reached: true` is never handed back as a
-/// `Lookup`: the call fails with [`Error::Capped`], whose result is the answer.
+/// An answer that carries a true `cap_reached` (none does today) is never handed
+/// back as a `Lookup`: the call fails with [`Error::Capped`], whose result is
+/// the answer.
 ///
 /// The wire answer's fields are reachable straight off a `Lookup` through
 /// [`Deref`], so `result.is_tor` and `result.location` read as if they were its
@@ -42,8 +42,8 @@ pub struct Lookup {
 }
 
 impl Lookup {
-    /// This answer, or [`Error::Capped`] carrying it when it has the basics
-    /// because the key's allowance is used up.
+    /// This answer, or [`Error::Capped`] carrying it when its `cap_reached` is
+    /// true.
     pub(crate) fn raised(self) -> Result<Self, Error> {
         if self.answer.cap_reached == Some(true) {
             return Err(Error::capped_answer(CappedAnswer::Lookup(self)));

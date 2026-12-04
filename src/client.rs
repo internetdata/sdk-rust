@@ -25,10 +25,10 @@ pub const DEFAULT_BASE_URL: &str = "https://api.internetdata.io";
 
 const DEFAULT_CACHE_CAPACITY: u64 = 10_000;
 const DEFAULT_CACHE_TTL: Duration = Duration::from_secs(60 * 60);
-/// The longest an answer marked `cap_reached` is cached. A plan change or a
-/// raised cap ends what it says, so the client's TTL would keep serving it long
-/// after; not caching it at all would send every repeat of a busy address to the
-/// API. Each hit raises again.
+/// The longest an answer marked `cap_reached` is cached. A plan change ends
+/// what it says, so the client's TTL would keep serving it long after; not
+/// caching it at all would send every repeat of a busy address to the API. Each
+/// hit raises again.
 const REDUCED_ANSWER_TTL: Duration = Duration::from_secs(60);
 const DEFAULT_CONCURRENCY: usize = 8;
 const DEFAULT_RETRIES: u32 = 2;
@@ -80,10 +80,9 @@ struct Inner {
 }
 
 impl Client {
-    /// A client with no API key, against production. Without a key a lookup
-    /// answers the basics, within a daily allowance for your address. A batch
-    /// needs a paid plan, and [`Client::my_entitlement`] and every database
-    /// published today need a key.
+    /// A client against production with every setting at its default. Pass a
+    /// key through [`Client::builder`]. A batch needs a paid plan, and
+    /// [`Client::my_entitlement`] and every database published today need a key.
     pub fn new() -> Result<Self, Error> {
         Self::builder().build()
     }
@@ -109,11 +108,11 @@ impl Client {
     /// the address and that agent together: apart from the address's plain
     /// answer and from another agent's. A bogon's answer carries no `user_agent`.
     ///
-    /// An answer with `cap_reached: true`, the basics a key gets once its
-    /// organization's lookups with every field are used up, fails the call as
-    /// [`Error::Capped`]: never retried, cached for a minute at most and raised
-    /// again by each hit, carrying the answer. A bogon and a lookup with no key
-    /// never raise it.
+    /// The API answers a spent quota with a `429`, raised as
+    /// [`ErrorKind::QuotaExceeded`] and never retried. An answer with a true
+    /// `cap_reached` (none does today) fails the call as [`Error::Capped`]: never
+    /// retried, cached for a minute at most and raised again by each hit,
+    /// carrying the answer. A bogon never raises either.
     pub async fn lookup(&self, ip: &str) -> Result<Lookup, Error> {
         self.lookup_with(ip, LookupOptions::new()).await
     }
@@ -193,7 +192,7 @@ impl Client {
     /// What every database says about the address this client is calling from.
     ///
     /// The same answer [`Client::lookup`] would give for that address, at the
-    /// same cost against your allowance. The address is the one our edge
+    /// same cost against your organization's quota. The address is the one our edge
     /// observed, so a call made through a proxy or a VPN reports the exit it
     /// left through - usually the point of asking.
     ///
@@ -201,7 +200,8 @@ impl Client {
     /// address this is IS the question: a machine that moves between networks
     /// would otherwise be told where it used to be.
     ///
-    /// With a key, a capped answer raises [`Error::Capped`] as [`Client::lookup`]'s does.
+    /// A spent quota and an answer with a true `cap_reached` raise as
+    /// [`Client::lookup`]'s do.
     pub async fn my_ip(&self) -> Result<Lookup, Error> {
         self.my_ip_with(LookupOptions::new()).await
     }
@@ -225,15 +225,12 @@ impl Client {
     /// address you are calling FROM, the other is what the key you are calling
     /// WITH may spend.
     ///
-    /// Unlike a lookup there is no useful unauthenticated answer, so a client
-    /// built without an API key gets an unauthorized error rather than a
-    /// partial one.
+    /// This call needs an API key: it is about the key's own organization.
     ///
-    /// Usage counts against the ALLOWANCE WINDOW - on a paid plan the
-    /// anniversary of the subscription, not the calendar month and not the
-    /// billing period, and on the free plan the UTC day - and it is the same
-    /// number a lookup is gated on. It can lag by a few seconds, because
-    /// requests are counted in memory and flushed in aggregate.
+    /// Usage counts against your organization's quota, from `window_start` to
+    /// `window_end`, and it is the same number a lookup is gated on. It can lag
+    /// by a few seconds, because requests are counted in memory and flushed in
+    /// aggregate.
     ///
     /// Deliberately NOT cached: the whole point is what has been spent, and a
     /// cached answer is a wrong one within seconds of the next request.
@@ -265,14 +262,14 @@ impl Client {
     /// entry and the caller never has to line two lists up. Keys are in the
     /// order the addresses were first seen. An address that fails carries its
     /// error as its value, so one bad entry cannot lose the rest of the answers,
-    /// and a capped entry (`cap_reached: true`) is [`Error::Capped`], the batch
-    /// still returning:
-    /// the API reports a per-entry failure with the status the single lookup
-    /// would have answered, and a chunk that fails as a whole marks every
-    /// address in it. `POST /batch` needs a paid plan: without a key every
-    /// address in a request of two or more carries an unauthorized error, and
-    /// a free-plan key's request of two or more a bad request (HTTP 402). A
-    /// request of one address is answered as its lookup would be.
+    /// and a capped entry (a true `cap_reached`, none today) is [`Error::Capped`],
+    /// the batch still returning: the API reports a per-entry failure with the
+    /// status the single lookup would have answered (a `429` without
+    /// `Retry-After` is `quota_exceeded`, never retried), and a chunk that fails
+    /// as a whole, a spent quota included, marks every address in it.
+    /// `POST /batch` needs a paid plan: a free key's request of two or more is a
+    /// bad request (HTTP 402). A request of one address is answered as its
+    /// lookup would be.
     ///
     /// With [`BatchOptions::user_agents`], each address named there is sent
     /// with its agent, and its answer cached and shared on the address and that
@@ -479,7 +476,8 @@ impl Client {
     /// Sent as given and never cached: the cache is keyed by address, and an AS
     /// answer has none. Nor is it batched, so many AS numbers are many calls.
     ///
-    /// A capped answer (`cap_reached: true`) fails the call as [`Error::Capped`],
+    /// A spent quota raises as [`Client::lookup`]'s does, and an answer with a
+    /// true `cap_reached` (none today) fails the call as [`Error::Capped`],
     /// carrying it as [`CappedAnswer::Asn`].
     pub async fn lookup_asn(&self, asn: u32) -> Result<AsnLookupResponse, Error> {
         self.lookup_asn_with(asn, LookupOptions::new()).await
@@ -511,8 +509,9 @@ impl Client {
     ///
     /// Sent as given, escaped into the path: the API reads it lowercase and in
     /// punycode, and refuses what it cannot read as a bad request. Never cached,
-    /// and not batched, as [`Client::lookup_asn`] is not. A capped answer
-    /// (`cap_reached: true`) fails the call as [`Error::Capped`], carrying it as
+    /// and not batched, as [`Client::lookup_asn`] is not. A spent quota raises as
+    /// [`Client::lookup`]'s does, and an answer with a true `cap_reached` (none
+    /// today) fails the call as [`Error::Capped`], carrying it as
     /// [`CappedAnswer::Domain`].
     pub async fn lookup_domain(&self, domain: &str) -> Result<DomainLookupResponse, Error> {
         self.lookup_domain_with(domain, LookupOptions::new()).await
@@ -597,9 +596,8 @@ impl Client {
     }
 }
 
-/// Builds a [`Client`]. With nothing set it queries production with no API key,
-/// which a lookup answers with the basics and every database published today
-/// answers `401`.
+/// Builds a [`Client`]. With nothing set it queries production, and every
+/// setting takes its default. Set a key with [`ClientBuilder::api_key`].
 #[derive(Debug, Default)]
 pub struct ClientBuilder {
     api_key: Option<String>,
@@ -618,19 +616,20 @@ impl ClientBuilder {
         Self::default()
     }
 
-    /// Authenticates as the key's organization. Which fields a lookup answers
-    /// with, and how many requests are allowed, follow the key's plan; which
+    /// Authenticates as the key's organization. Create a free key in the
+    /// [console](https://app.internetdata.io). Which fields a lookup answers
+    /// with, and how many requests it may make, follow the key's plan; which
     /// databases you can see and download follow its licenses, and those calls
     /// need the key to carry the `db.download` scope. Keys are default-deny, so
     /// an existing key does not gain database access until that scope is added.
     ///
-    /// Optional. Leave it unset, or pass an empty or blank string, and no
-    /// `Authorization` header is sent - which is what an unset `${{ secrets.X }}`
-    /// interpolates to, and a better answer than `Bearer ` with nothing behind
-    /// it. Whitespace around a key, such as the newline a key read from a file
-    /// ends in, is not part of it; a key still holding a control character is
-    /// refused by [`ClientBuilder::build`].
+    /// Whitespace around a key, such as the newline a key read from a file ends
+    /// in, is not part of it; a key still holding a control character is refused
+    /// by [`ClientBuilder::build`].
     pub fn api_key(mut self, key: impl Into<String>) -> Self {
+        // Unset, empty or blank sends no `Authorization` header, which is what an
+        // unset `${{ secrets.X }}` interpolates to and a better answer than
+        // `Bearer ` with nothing behind it; `build` reads it as absent.
         self.api_key = Some(key.into());
         self
     }
@@ -867,11 +866,11 @@ impl LookupOptions {
     }
 
     /// Sends the `User-Agent` header of the request you are deciding on with
-    /// this lookup. With every field, on a paid plan or a free key's full
-    /// answers, the answer then carries `user_agent`: the agent it names, and
-    /// whether this address bears that out (`verified` for a real Googlebot,
-    /// `spoofed` for one posing as it). The basics never answer one. An empty agent is none; a long one
-    /// is sent whole, and the API reads its first 1024 characters.
+    /// this lookup. On the Data plan the answer then carries `user_agent`: the
+    /// agent it names, and whether this address bears that out (`verified` for
+    /// a real Googlebot, `spoofed` for one posing as it). The basics never
+    /// answer one. An empty agent is none; a long one is sent whole, and the API
+    /// reads its first 1024 characters.
     /// [`Client::my_entitlement_with`], [`Client::lookup_asn_with`] and
     /// [`Client::lookup_domain_with`] refuse one as a bad request.
     pub fn user_agent(mut self, agent: impl Into<String>) -> Self {
@@ -945,7 +944,7 @@ impl BatchOptions {
 
 /// Backs off exponentially, except that a server-supplied `Retry-After` wins
 /// over the schedule, up to [`MAX_RETRY_AFTER`]. A 429 WITHOUT that header is a
-/// spent allowance rather than a throttle and is not retried at all, which
+/// spent quota rather than a throttle and is not retried at all, which
 /// [`Error::retryable`] decides.
 pub(crate) async fn with_retry<T, E, F, Fut>(retries: u32, mut attempt: F) -> Result<T, E>
 where

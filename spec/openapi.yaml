@@ -13,7 +13,7 @@ info:
     email: support@internetdata.io
     url: https://internetdata.io
   termsOfService: https://internetdata.io/terms
-  version: 2026.12.02
+  version: 2026.12.04
 servers:
   - url: https://internetdata.io
 tags:
@@ -918,11 +918,11 @@ paths:
       description: >
         Answers what every database says about one IPv4 or IPv6 address. Which fields come back is
 
-        decided by the presented key; with no key, on the free plan, the answer carries the fields
-        in the
+        decided by the presented key: on the free plan the fields in the address table's free
+        column, on a
 
-        address table's free column. The path also takes `AS15169` or a domain, as internetdata.io's
-        pages do,
+        paid plan every field. The path also takes `AS15169` or a domain, as internetdata.io's pages
+        do,
 
         and then answers as `GET /asn/{asn}` or `GET /domain/{domain}` would.
       parameters:
@@ -945,9 +945,8 @@ paths:
             maxLength: 1024
           description: >-
             The `User-Agent` header of the request you are deciding on. With every field, on a paid
-            plan or a free key's full answers, the answer then carries `user_agent`, the agent it
-            names and whether this address bears that out. Never kept, and nothing sent with a
-            lookup feeds our data.
+            plan, the answer then carries `user_agent`, the agent it names and whether this address
+            bears that out. Never kept, and nothing sent with a lookup feeds our data.
           example: Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)
       responses:
         '200':
@@ -957,58 +956,14 @@ paths:
               schema:
                 $ref: '#/components/schemas/LookupResponse'
               examples:
-                free:
-                  summary: The free plan, with no API key
-                  value:
-                    ip: 146.70.116.130
-                    is_bogon: false
-                    is_tor: false
-                    is_relay: false
-                    is_anycast: false
-                    location:
-                      continent: EU
-                      continent_name: Europe
-                      country: AT
-                      country_name: Austria
-                      timezone: Europe/Vienna
-                      currency_code: EUR
-                      currency_name: Euro
-                      currency_symbol: €
-                      flag_emoji: 🇦🇹
-                      flag_unicode: U+1F1E6 U+1F1F9
-                    tor: {}
-                    relay: {}
-                    asn:
-                      asn: 9009
-                      name: M247 Europe SRL
-                      domain: m247global.com
-                      prefix: 146.70.116.0/24
-                      country: RO
-                      rpki_status: not_found
-                    hostname: ''
                 freeKey:
-                  summary: A free-plan key within its organization's full answers for the day
+                  summary: A free-plan key within its organization's quota
                   value:
                     ip: 146.70.116.130
                     is_bogon: false
-                    is_vpn: true
                     is_tor: false
                     is_relay: false
-                    is_resproxy: false
-                    is_dcproxy: false
-                    is_mobproxy: false
-                    is_pubproxy: false
-                    is_hosting: true
-                    is_cdn: false
-                    is_bot: false
                     is_anycast: false
-                    is_carrier: false
-                    is_satellite: false
-                    is_ssh: false
-                    is_smtp: false
-                    is_web: false
-                    is_dns_resolver: false
-                    is_bittorrent: false
                     location:
                       continent: EU
                       continent_name: Europe
@@ -1020,120 +975,17 @@ paths:
                       currency_symbol: €
                       flag_emoji: 🇦🇹
                       flag_unicode: U+1F1E6 U+1F1F9
-                      region: Vienna
-                      region_code: AT-9
-                      city: Vienna
-                      postal_code: '1230'
-                      latitude: 48.20849
-                      longitude: 16.37208
-                      accuracy_radius: 10
-                      geoname_id: '2761369'
-                      dma_code: ''
-                      last_changed: '2026-10-06'
-                    vpn:
-                      provider: mullvad
-                      provider_name: Mullvad
-                      confidence: high
-                      last_seen: '2026-11-13'
                     tor: {}
                     relay: {}
-                    resproxy: {}
-                    dcproxy: {}
-                    mobproxy: {}
-                    pubproxy: {}
-                    hosting:
-                      provider: m247
-                      provider_name: M247
-                      confidence: high
-                      last_seen: '2026-11-13'
-                    cdn: {}
-                    bot: {}
-                    carrier: {}
-                    satellite: {}
-                    ssh: {}
-                    smtp: {}
-                    web: []
-                    dns_resolver: {}
-                    bittorrent: {}
                     asn:
                       asn: 9009
                       name: M247 Europe SRL
                       domain: m247global.com
-                      type: hosting
                       prefix: 146.70.116.0/24
                       country: RO
                       rpki_status: not_found
-                    company:
-                      name: M247 LTD Vienna Infrastructure
-                      domain: m247.ro
-                      type: hosting
-                      country: AT
                     hostname: ''
-                    abuse:
-                      email: abuse@m247.ro
-                      name: M247 Europe
-                      phone: ''
-                      address: Sos. Fabrica de Glucoza, Nr 11B, etaj 1, Sector 2, Bucuresti Romania
-                      country: AT
-                      network: 146.70.116.0-146.70.116.255
-                      validated: false
-                      unvalidated_since: ''
-                    whois:
-                      id: M247-LTD-Vienna
-                      name: M247 Vienna
-                      org: ORG-MES59-RIPE
-                      country: AT
-                      status: LEGACY
-                      source: ripe
-                      domain: m247.ro
-                      abuse_email: abuse@m247.ro
-                      asn: 9009
-                    rwhois:
-                      id: ''
-                      name: ''
-                      country: ''
-                      source: ''
-                      domain: ''
-                      abuse_email: ''
-                    reverse_ip:
-                      total: 0
-                      domains: []
-                    hosted_domains:
-                      total: 0
-                      domains: []
                     cap_reached: false
-                freeKeyCore:
-                  summary: >-
-                    A free-plan key past its organization's full answers for the day, with the
-                    basics
-                  value:
-                    ip: 146.70.116.130
-                    is_bogon: false
-                    is_tor: false
-                    is_relay: false
-                    is_anycast: false
-                    location:
-                      continent: EU
-                      continent_name: Europe
-                      country: AT
-                      country_name: Austria
-                      timezone: Europe/Vienna
-                      currency_code: EUR
-                      currency_name: Euro
-                      currency_symbol: €
-                      flag_emoji: 🇦🇹
-                      flag_unicode: U+1F1E6 U+1F1F9
-                    tor: {}
-                    relay: {}
-                    asn:
-                      asn: 9009
-                      name: M247 Europe SRL
-                      domain: m247global.com
-                      prefix: 146.70.116.0/24
-                      country: RO
-                      rpki_status: not_found
-                    hostname: ''
-                    cap_reached: true
                 paid:
                   summary: 'A paid plan: a VPN exit in a hosting network'
                   value:
@@ -1546,36 +1398,6 @@ paths:
                       total: 0
                       domains: []
                     cap_reached: false
-                capReached:
-                  summary: A key on a paid plan past its organization's overage cap, with the basics
-                  value:
-                    ip: 146.70.116.130
-                    is_bogon: false
-                    is_tor: false
-                    is_relay: false
-                    is_anycast: false
-                    location:
-                      continent: EU
-                      continent_name: Europe
-                      country: AT
-                      country_name: Austria
-                      timezone: Europe/Vienna
-                      currency_code: EUR
-                      currency_name: Euro
-                      currency_symbol: €
-                      flag_emoji: 🇦🇹
-                      flag_unicode: U+1F1E6 U+1F1F9
-                    tor: {}
-                    relay: {}
-                    asn:
-                      asn: 9009
-                      name: M247 Europe SRL
-                      domain: m247global.com
-                      prefix: 146.70.116.0/24
-                      country: RO
-                      rpki_status: not_found
-                    hostname: ''
-                    cap_reached: true
                 bogon:
                   summary: A private address on a paid plan
                   value:
@@ -1740,13 +1562,10 @@ paths:
             A rate limit with `Retry-After`: this API protecting itself, or a burst of free lookups.
             Without
 
-            it, a lookup with no key past its address's daily allowance, which a free API key
-            answers past.
+            it, a spent quota: the key's organization has used its quota, or a paid plan's overage
+            cap, until
 
-            A paid plan's overage cap is never a `429` by itself: it answers `200` with the basics
-            and
-
-            `cap_reached` `true`, and a burst past it pays the free plan's rate limit.
+            it resets or the organization turns on overage or raises the cap in Billing.
           content:
             application/json:
               schema:
@@ -1761,22 +1580,20 @@ paths:
                   value:
                     error: rate limit for free lookups exceeded; retry shortly, or use a paid plan
                 e3:
-                  summary: >-
-                    rate limit for lookups past your overage cap exceeded; retry shortly, or raise
-                    the cap in Billing
+                  summary: A free-plan key past its organization's quota, without Retry-After
                   value:
                     error: >-
-                      rate limit for lookups past your overage cap exceeded; retry shortly, or raise
-                      the cap in Billing
+                      this organization's quota is used until it resets; the Data plan answers on,
+                      with every field: https://app.internetdata.io/billing/plan
                 e4:
-                  summary: lookups without an API key are used up for today
+                  summary: A paid key past its organization's quota or overage cap, without Retry-After
                   value:
                     error: >-
-                      lookups without an API key are used up for today; a free key answers on:
-                      https://app.internetdata.io/auth/signup
+                      this organization's quota is used; turn on overage, or raise its cap, in
+                      Billing to keep answering: https://app.internetdata.io/billing/plan
           headers:
             Retry-After:
-              description: Seconds until a rate limit lets the request through; absent on a spent allowance.
+              description: Seconds until a rate limit lets the request through; absent on a spent quota.
               required: false
               schema:
                 type: integer
@@ -1792,7 +1609,6 @@ paths:
                   value:
                     error: lookup failed
       security:
-        - {}
         - apiKeyQuery: []
         - apiKeyHeader: []
         - bearerAuth: []
@@ -1817,9 +1633,8 @@ paths:
             maxLength: 1024
           description: >-
             The `User-Agent` header of the request you are deciding on. With every field, on a paid
-            plan or a free key's full answers, the answer then carries `user_agent`, the agent it
-            names and whether this address bears that out. Never kept, and nothing sent with a
-            lookup feeds our data.
+            plan, the answer then carries `user_agent`, the agent it names and whether this address
+            bears that out. Never kept, and nothing sent with a lookup feeds our data.
           example: Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)
       responses:
         '200':
@@ -1829,8 +1644,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/LookupResponse'
               examples:
-                free:
-                  summary: The free plan, with no API key
+                freeKey:
+                  summary: A free-plan key within its organization's quota
                   value:
                     ip: 146.70.116.130
                     is_bogon: false
@@ -1858,6 +1673,7 @@ paths:
                       country: RO
                       rpki_status: not_found
                     hostname: ''
+                    cap_reached: false
         '401':
           description: The key is not one, or no longer works.
           content:
@@ -1903,13 +1719,10 @@ paths:
             A rate limit with `Retry-After`: this API protecting itself, or a burst of free lookups.
             Without
 
-            it, a lookup with no key past its address's daily allowance, which a free API key
-            answers past.
+            it, a spent quota: the key's organization has used its quota, or a paid plan's overage
+            cap, until
 
-            A paid plan's overage cap is never a `429` by itself: it answers `200` with the basics
-            and
-
-            `cap_reached` `true`, and a burst past it pays the free plan's rate limit.
+            it resets or the organization turns on overage or raises the cap in Billing.
           content:
             application/json:
               schema:
@@ -1924,22 +1737,20 @@ paths:
                   value:
                     error: rate limit for free lookups exceeded; retry shortly, or use a paid plan
                 e3:
-                  summary: >-
-                    rate limit for lookups past your overage cap exceeded; retry shortly, or raise
-                    the cap in Billing
+                  summary: A free-plan key past its organization's quota, without Retry-After
                   value:
                     error: >-
-                      rate limit for lookups past your overage cap exceeded; retry shortly, or raise
-                      the cap in Billing
+                      this organization's quota is used until it resets; the Data plan answers on,
+                      with every field: https://app.internetdata.io/billing/plan
                 e4:
-                  summary: lookups without an API key are used up for today
+                  summary: A paid key past its organization's quota or overage cap, without Retry-After
                   value:
                     error: >-
-                      lookups without an API key are used up for today; a free key answers on:
-                      https://app.internetdata.io/auth/signup
+                      this organization's quota is used; turn on overage, or raise its cap, in
+                      Billing to keep answering: https://app.internetdata.io/billing/plan
           headers:
             Retry-After:
-              description: Seconds until a rate limit lets the request through; absent on a spent allowance.
+              description: Seconds until a rate limit lets the request through; absent on a spent quota.
               required: false
               schema:
                 type: integer
@@ -1955,7 +1766,6 @@ paths:
                   value:
                     error: lookup failed
       security:
-        - {}
         - apiKeyQuery: []
         - apiKeyHeader: []
         - bearerAuth: []
@@ -2001,15 +1811,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/AsnLookupResponse'
               examples:
-                free:
-                  summary: The free plan, with no API key
-                  value:
-                    asn: 9009
-                    name: M247 Europe SRL
-                    country: RO
-                    registry: ripe
-                    allocated: '2005-06-06'
-                    domain: m247global.com
                 paid:
                   summary: A paid plan, two of each list shown
                   value:
@@ -2108,16 +1909,6 @@ paths:
                         - fotopedia.com
                         - kissfm.ro
                     cap_reached: false
-                capReached:
-                  summary: A key on a paid plan past its organization's overage cap, with the basics
-                  value:
-                    asn: 9009
-                    name: M247 Europe SRL
-                    country: RO
-                    registry: ripe
-                    allocated: '2005-06-06'
-                    domain: m247global.com
-                    cap_reached: true
         '400':
           description: Not an address, an AS number or a domain.
           content:
@@ -2174,13 +1965,10 @@ paths:
             A rate limit with `Retry-After`: this API protecting itself, or a burst of free lookups.
             Without
 
-            it, a lookup with no key past its address's daily allowance, which a free API key
-            answers past.
+            it, a spent quota: the key's organization has used its quota, or a paid plan's overage
+            cap, until
 
-            A paid plan's overage cap is never a `429` by itself: it answers `200` with the basics
-            and
-
-            `cap_reached` `true`, and a burst past it pays the free plan's rate limit.
+            it resets or the organization turns on overage or raises the cap in Billing.
           content:
             application/json:
               schema:
@@ -2195,22 +1983,20 @@ paths:
                   value:
                     error: rate limit for free lookups exceeded; retry shortly, or use a paid plan
                 e3:
-                  summary: >-
-                    rate limit for lookups past your overage cap exceeded; retry shortly, or raise
-                    the cap in Billing
+                  summary: A free-plan key past its organization's quota, without Retry-After
                   value:
                     error: >-
-                      rate limit for lookups past your overage cap exceeded; retry shortly, or raise
-                      the cap in Billing
+                      this organization's quota is used until it resets; the Data plan answers on,
+                      with every field: https://app.internetdata.io/billing/plan
                 e4:
-                  summary: lookups without an API key are used up for today
+                  summary: A paid key past its organization's quota or overage cap, without Retry-After
                   value:
                     error: >-
-                      lookups without an API key are used up for today; a free key answers on:
-                      https://app.internetdata.io/auth/signup
+                      this organization's quota is used; turn on overage, or raise its cap, in
+                      Billing to keep answering: https://app.internetdata.io/billing/plan
           headers:
             Retry-After:
-              description: Seconds until a rate limit lets the request through; absent on a spent allowance.
+              description: Seconds until a rate limit lets the request through; absent on a spent quota.
               required: false
               schema:
                 type: integer
@@ -2226,7 +2012,6 @@ paths:
                   value:
                     error: lookup failed
       security:
-        - {}
         - apiKeyQuery: []
         - apiKeyHeader: []
         - bearerAuth: []
@@ -2273,16 +2058,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/DomainLookupResponse'
               examples:
-                free:
-                  summary: The free plan, with no API key
-                  value:
-                    domain: example.com
-                    is_registered: true
-                    has_a: true
-                    has_aaaa: true
-                    has_mx: true
-                    has_ns: true
-                    has_cname: false
                 paid:
                   summary: A paid plan
                   value:
@@ -2387,17 +2162,6 @@ paths:
                         - news.example
                         - wiki.example
                     cap_reached: false
-                capReached:
-                  summary: A key on a paid plan past its organization's overage cap, with the basics
-                  value:
-                    domain: example.com
-                    is_registered: true
-                    has_a: true
-                    has_aaaa: true
-                    has_mx: true
-                    has_ns: true
-                    has_cname: false
-                    cap_reached: true
         '400':
           description: Not an address, an AS number or a domain.
           content:
@@ -2454,13 +2218,10 @@ paths:
             A rate limit with `Retry-After`: this API protecting itself, or a burst of free lookups.
             Without
 
-            it, a lookup with no key past its address's daily allowance, which a free API key
-            answers past.
+            it, a spent quota: the key's organization has used its quota, or a paid plan's overage
+            cap, until
 
-            A paid plan's overage cap is never a `429` by itself: it answers `200` with the basics
-            and
-
-            `cap_reached` `true`, and a burst past it pays the free plan's rate limit.
+            it resets or the organization turns on overage or raises the cap in Billing.
           content:
             application/json:
               schema:
@@ -2475,22 +2236,20 @@ paths:
                   value:
                     error: rate limit for free lookups exceeded; retry shortly, or use a paid plan
                 e3:
-                  summary: >-
-                    rate limit for lookups past your overage cap exceeded; retry shortly, or raise
-                    the cap in Billing
+                  summary: A free-plan key past its organization's quota, without Retry-After
                   value:
                     error: >-
-                      rate limit for lookups past your overage cap exceeded; retry shortly, or raise
-                      the cap in Billing
+                      this organization's quota is used until it resets; the Data plan answers on,
+                      with every field: https://app.internetdata.io/billing/plan
                 e4:
-                  summary: lookups without an API key are used up for today
+                  summary: A paid key past its organization's quota or overage cap, without Retry-After
                   value:
                     error: >-
-                      lookups without an API key are used up for today; a free key answers on:
-                      https://app.internetdata.io/auth/signup
+                      this organization's quota is used; turn on overage, or raise its cap, in
+                      Billing to keep answering: https://app.internetdata.io/billing/plan
           headers:
             Retry-After:
-              description: Seconds until a rate limit lets the request through; absent on a spent allowance.
+              description: Seconds until a rate limit lets the request through; absent on a spent quota.
               required: false
               schema:
                 type: integer
@@ -2506,7 +2265,6 @@ paths:
                   value:
                     error: lookup failed
       security:
-        - {}
         - apiKeyQuery: []
         - apiKeyHeader: []
         - bearerAuth: []
@@ -2528,10 +2286,10 @@ paths:
         the order you sent them; duplicates collapse. Needs a paid plan: a batch of one item is
         answered as the
 
-        lookup it is on any plan, and charged as that lookup is. An overage cap reached part way
-        through answers
+        lookup it is on any plan, and charged as that lookup is. A quota or overage cap reached part
+        way through
 
-        the remaining items with the basics and `cap_reached` `true`, in `results`.
+        refuses each remaining item, a `429` in `errors`, as its own lookup would.
       requestBody:
         required: true
         content:
@@ -2678,22 +2436,29 @@ paths:
                         error: not a valid IP address, AS number or domain
                 failures:
                   summary: >-
-                    An AS answered past the overage cap with the basics, and a domain our data could
-                    not answer
+                    An AS refused past the organization's quota, and a domain our data could not
+                    answer
                   value:
-                    results:
-                      AS9009:
-                        asn: 9009
-                        name: M247 Europe SRL
-                        country: RO
-                        registry: ripe
-                        allocated: '2005-06-06'
-                        domain: m247global.com
-                        cap_reached: true
+                    results: {}
                     errors:
+                      AS9009:
+                        status: 429
+                        error: >-
+                          this organization's quota is used; turn on overage, or raise its cap, in
+                          Billing to keep answering: https://app.internetdata.io/billing/plan
                       example.com:
                         status: 500
                         error: lookup failed
+                freeQuotaSpent:
+                  summary: A free-plan key's batch of one, past its organization's quota
+                  value:
+                    results: {}
+                    errors:
+                      8.8.8.8:
+                        status: 429
+                        error: >-
+                          this organization's quota is used until it resets; the Data plan answers
+                          on, with every field: https://app.internetdata.io/billing/plan
         '400':
           description: The body is not a batch, or holds no items or more than 1000.
           content:
@@ -2777,13 +2542,13 @@ paths:
                     error: request body too large
         '429':
           description: >
-            A rate limit refused the whole call; retry after `Retry-After`. Without it, a batch of
-            one item
+            A rate limit refused the whole call; retry after `Retry-After`. A spent quota refuses
+            each entry in
 
-            with no key is past its address's daily allowance, which a free API key answers past.
+            a `200` instead.
           headers:
             Retry-After:
-              description: Seconds until a rate limit lets the request through; absent on a spent allowance.
+              description: Seconds until a rate limit lets the request through; absent on a spent quota.
               required: false
               schema:
                 type: integer
@@ -2800,22 +2565,7 @@ paths:
                   summary: rate limit for free lookups exceeded; retry shortly, or use a paid plan
                   value:
                     error: rate limit for free lookups exceeded; retry shortly, or use a paid plan
-                e3:
-                  summary: >-
-                    rate limit for lookups past your overage cap exceeded; retry shortly, or raise
-                    the cap in Billing
-                  value:
-                    error: >-
-                      rate limit for lookups past your overage cap exceeded; retry shortly, or raise
-                      the cap in Billing
-                e4:
-                  summary: lookups without an API key are used up for today
-                  value:
-                    error: >-
-                      lookups without an API key are used up for today; a free key answers on:
-                      https://app.internetdata.io/auth/signup
       security:
-        - {}
         - apiKeyQuery: []
         - apiKeyHeader: []
         - bearerAuth: []
@@ -2830,14 +2580,12 @@ paths:
       summary: Plan and usage
       description: |
         Answers what the presented key is, what plan is behind it, and what has
-        been spent against that plan's allowance in the current window.
+        been spent against that plan's quota in the current window.
       responses:
         '200':
           description: |
-            The key's entitlements and consumption. On the free plan, Free,
-            usage is the UTC day's lookups answered with every field, against
-            its daily limit, and no hard limit, since nothing stops a lookup past
-            it: the basics have no cap. The daily limit is on the pricing
+            The key's entitlements and consumption, on the free plan, Free, as on
+            a paid one: usage against the plan's quota, which is on the pricing
             page, never fixed here.
           content:
             application/json:
@@ -2845,7 +2593,7 @@ paths:
                 $ref: '#/components/schemas/Entitlement'
               examples:
                 paid:
-                  summary: A key on a paid plan, uncapped
+                  summary: A key on a paid plan, with no overage cap
                   value:
                     org_id: 85bb51e4-2eb6-4a31-8e4d-02ba8b98fe61
                     apikey:
@@ -3899,7 +3647,7 @@ components:
           description: Reserved space, answered from the address alone.
         is_vpn:
           type: boolean
-          description: 'In VPN IP: a VPN service''s server. On a paid plan or a free key''s full answers.'
+          description: 'In VPN IP: a VPN service''s server. On a paid plan.'
         is_tor:
           type: boolean
           description: 'In Tor IP: a Tor exit.'
@@ -3908,71 +3656,58 @@ components:
           description: 'In Relay IP: an anonymizing relay such as iCloud Private Relay.'
         is_resproxy:
           type: boolean
-          description: >-
-            In Residential Proxy IP's 90-day window: a residential proxy exit. On a paid plan or a
-            free key's full answers.
+          description: 'In Residential Proxy IP''s 90-day window: a residential proxy exit. On a paid plan.'
         is_dcproxy:
           type: boolean
-          description: In Datacenter Proxy IP's 90-day window. On a paid plan or a free key's full answers.
+          description: In Datacenter Proxy IP's 90-day window. On a paid plan.
         is_mobproxy:
           type: boolean
-          description: In Mobile Proxy IP's 90-day window. On a paid plan or a free key's full answers.
+          description: In Mobile Proxy IP's 90-day window. On a paid plan.
         is_pubproxy:
           type: boolean
           description: >-
             In Public Proxy IP: a public proxy listens here, or its traffic left from here. On a
-            paid plan or a free key's full answers.
+            paid plan.
         is_hosting:
           type: boolean
-          description: 'In Hosting IP: a hosting or cloud network. On a paid plan or a free key''s full answers.'
+          description: 'In Hosting IP: a hosting or cloud network. On a paid plan.'
         is_cdn:
           type: boolean
-          description: 'In CDN IP: a content delivery network. On a paid plan or a free key''s full answers.'
+          description: 'In CDN IP: a content delivery network. On a paid plan.'
         is_bot:
           type: boolean
           description: >-
             In Bot IP: an automated client's address, such as a search engine's or an AI company's
             crawler, an uptime monitor, an internet scanner or a webhook sender. `bot` says whose,
-            what it does and whether its operator vouches for the address. On a paid plan or a free
-            key's full answers.
+            what it does and whether its operator vouches for the address. On a paid plan.
         is_anycast:
           type: boolean
           description: 'In Anycast IP: announced from many places at once.'
         is_carrier:
           type: boolean
-          description: >-
-            In Carrier IP: a mobile carrier's address space. On a paid plan or a free key's full
-            answers.
+          description: 'In Carrier IP: a mobile carrier''s address space. On a paid plan.'
         is_satellite:
           type: boolean
-          description: >-
-            In Satellite IP: a satellite operator's address space. On a paid plan or a free key's
-            full answers.
+          description: 'In Satellite IP: a satellite operator''s address space. On a paid plan.'
         is_ssh:
           type: boolean
-          description: 'In SSH IP: an SSH server answered here. On a paid plan or a free key''s full answers.'
+          description: 'In SSH IP: an SSH server answered here. On a paid plan.'
         is_smtp:
           type: boolean
-          description: 'In SMTP IP: a mail server answered here. On a paid plan or a free key''s full answers.'
+          description: 'In SMTP IP: a mail server answered here. On a paid plan.'
         is_web:
           type: boolean
-          description: >-
-            In Web IP: a web server answered here on port 80 or 443. On a paid plan or a free key's
-            full answers.
+          description: 'In Web IP: a web server answered here on port 80 or 443. On a paid plan.'
         is_dns_resolver:
           type: boolean
-          description: >-
-            In DNS Resolver IP: an open DNS resolver answered here. On a paid plan or a free key's
-            full answers.
+          description: 'In DNS Resolver IP: an open DNS resolver answered here. On a paid plan.'
         is_bittorrent:
           type: boolean
-          description: >-
-            In BitTorrent IP: a BitTorrent client was seen here in the last 90 days. On a paid plan
-            or a free key's full answers.
+          description: 'In BitTorrent IP: a BitTorrent client was seen here in the last 90 days. On a paid plan.'
         vpn:
           allOf:
             - $ref: '#/components/schemas/ClassDetail'
-          description: VPN IP's row, `{}` when `is_vpn` is false. On a paid plan or a free key's full answers.
+          description: VPN IP's row, `{}` when `is_vpn` is false. On a paid plan.
         tor:
           allOf:
             - $ref: '#/components/schemas/ClassDetail'
@@ -3984,62 +3719,60 @@ components:
         resproxy:
           allOf:
             - $ref: '#/components/schemas/ProxyDetail'
-          description: '`{}` when `is_resproxy` is false. On a paid plan or a free key''s full answers.'
+          description: '`{}` when `is_resproxy` is false. On a paid plan.'
         dcproxy:
           allOf:
             - $ref: '#/components/schemas/ProxyDetail'
-          description: '`{}` when `is_dcproxy` is false. On a paid plan or a free key''s full answers.'
+          description: '`{}` when `is_dcproxy` is false. On a paid plan.'
         mobproxy:
           allOf:
             - $ref: '#/components/schemas/ProxyDetail'
-          description: '`{}` when `is_mobproxy` is false. On a paid plan or a free key''s full answers.'
+          description: '`{}` when `is_mobproxy` is false. On a paid plan.'
         pubproxy:
           allOf:
             - $ref: '#/components/schemas/PubproxyDetail'
-          description: '`{}` when `is_pubproxy` is false. On a paid plan or a free key''s full answers.'
+          description: '`{}` when `is_pubproxy` is false. On a paid plan.'
         hosting:
           allOf:
             - $ref: '#/components/schemas/ClassDetail'
-          description: '`{}` when `is_hosting` is false. On a paid plan or a free key''s full answers.'
+          description: '`{}` when `is_hosting` is false. On a paid plan.'
         cdn:
           allOf:
             - $ref: '#/components/schemas/ClassDetail'
-          description: '`{}` when `is_cdn` is false. On a paid plan or a free key''s full answers.'
+          description: '`{}` when `is_cdn` is false. On a paid plan.'
         bot:
           allOf:
             - $ref: '#/components/schemas/BotDetail'
-          description: '`{}` when `is_bot` is false. On a paid plan or a free key''s full answers.'
+          description: '`{}` when `is_bot` is false. On a paid plan.'
         carrier:
           allOf:
             - $ref: '#/components/schemas/CarrierDetail'
-          description: '`{}` when `is_carrier` is false. On a paid plan or a free key''s full answers.'
+          description: '`{}` when `is_carrier` is false. On a paid plan.'
         satellite:
           allOf:
             - $ref: '#/components/schemas/SatelliteDetail'
-          description: '`{}` when `is_satellite` is false. On a paid plan or a free key''s full answers.'
+          description: '`{}` when `is_satellite` is false. On a paid plan.'
         ssh:
           allOf:
             - $ref: '#/components/schemas/SshDetail'
-          description: '`{}` when `is_ssh` is false. On a paid plan or a free key''s full answers.'
+          description: '`{}` when `is_ssh` is false. On a paid plan.'
         smtp:
           allOf:
             - $ref: '#/components/schemas/SmtpDetail'
-          description: '`{}` when `is_smtp` is false. On a paid plan or a free key''s full answers.'
+          description: '`{}` when `is_smtp` is false. On a paid plan.'
         web:
           type: array
           items:
             $ref: '#/components/schemas/WebDetail'
-          description: >-
-            A row per port that answered, lowest first; `[]` when `is_web` is false. On a paid plan
-            or a free key's full answers.
+          description: A row per port that answered, lowest first; `[]` when `is_web` is false. On a paid plan.
         dns_resolver:
           allOf:
             - $ref: '#/components/schemas/DnsResolverDetail'
-          description: '`{}` when `is_dns_resolver` is false. On a paid plan or a free key''s full answers.'
+          description: '`{}` when `is_dns_resolver` is false. On a paid plan.'
         bittorrent:
           allOf:
             - $ref: '#/components/schemas/BitTorrentDetail'
-          description: '`{}` when `is_bittorrent` is false. On a paid plan or a free key''s full answers.'
+          description: '`{}` when `is_bittorrent` is false. On a paid plan.'
         location:
           $ref: '#/components/schemas/Location'
         asn:
@@ -4075,11 +3808,9 @@ components:
         cap_reached:
           type: boolean
           description: >-
-            On every answer to a key, and on no other: `false` while the answer has every field,
-            `true` once its organization's allowance is used and the answer has the basics: a
-            free-plan key's full answers for the UTC day, or a paid key's quota or overage cap. A
-            paid key's lookups answered past it are not billed, and raising or removing the cap in
-            Billing turns it `false` again.
+            On every answer, `false`: a key past its organization's quota, or a paid key's overage
+            cap, is refused with a `429` rather than answered (since 2026-12-04), and the member
+            stays for the clients that read it.
       required:
         - ip
         - is_bogon
@@ -4492,36 +4223,34 @@ components:
           description: Its code points, `U+1F1E6 U+1F1F9`.
         region:
           type: string
-          description: Region (state or province). On a paid plan or a free key's full answers.
+          description: Region (state or province). On a paid plan.
         region_code:
           type: string
-          description: ISO 3166-2 region code. On a paid plan or a free key's full answers.
+          description: ISO 3166-2 region code. On a paid plan.
         city:
           type: string
-          description: City. On a paid plan or a free key's full answers.
+          description: City. On a paid plan.
         postal_code:
           type: string
-          description: Postal code. On a paid plan or a free key's full answers.
+          description: Postal code. On a paid plan.
         latitude:
           type: number
-          description: Latitude of the city. On a paid plan or a free key's full answers.
+          description: Latitude of the city. On a paid plan.
         longitude:
           type: number
-          description: Longitude of the city. On a paid plan or a free key's full answers.
+          description: Longitude of the city. On a paid plan.
         accuracy_radius:
           type: integer
-          description: >-
-            Radius in km holding the true location with 67% confidence. On a paid plan or a free
-            key's full answers.
+          description: Radius in km holding the true location with 67% confidence. On a paid plan.
         geoname_id:
           type: string
-          description: GeoNames ID of the city. On a paid plan or a free key's full answers.
+          description: GeoNames ID of the city. On a paid plan.
         dma_code:
           type: string
-          description: US TV market (DMA) code. On a paid plan or a free key's full answers.
+          description: US TV market (DMA) code. On a paid plan.
         last_changed:
           type: string
-          description: The day the range's location last changed. On a paid plan or a free key's full answers.
+          description: The day the range's location last changed. On a paid plan.
       required:
         - continent
         - continent_name
@@ -4549,7 +4278,7 @@ components:
           description: Its operator's domain.
         type:
           type: string
-          description: The kind of network it runs. On a paid plan or a free key's full answers.
+          description: The kind of network it runs. On a paid plan.
         prefix:
           type: string
           description: The announced prefix covering the address.
@@ -4572,18 +4301,18 @@ components:
       properties:
         name:
           type: string
-          description: Who uses the address. On a paid plan or a free key's full answers.
+          description: Who uses the address. On a paid plan.
         domain:
           type: string
           description: Their domain.
         type:
           type: string
           description: >-
-            What kind of organization: hosting, isp, business, education, government. On a paid plan
-            or a free key's full answers.
+            What kind of organization: hosting, isp, business, education, government. On a paid
+            plan.
         country:
           type: string
-          description: ISO 3166 country code. On a paid plan or a free key's full answers.
+          description: ISO 3166 country code. On a paid plan.
       required:
         - name
         - domain
@@ -4593,30 +4322,28 @@ components:
       properties:
         email:
           type: string
-          description: Where to report abuse from the address. On a paid plan or a free key's full answers.
+          description: Where to report abuse from the address. On a paid plan.
         name:
           type: string
-          description: The contact. On a paid plan or a free key's full answers.
+          description: The contact. On a paid plan.
         phone:
           type: string
-          description: Its phone number. On a paid plan or a free key's full answers.
+          description: Its phone number. On a paid plan.
         address:
           type: string
-          description: Its postal address. On a paid plan or a free key's full answers.
+          description: Its postal address. On a paid plan.
         country:
           type: string
-          description: ISO 3166 country code. On a paid plan or a free key's full answers.
+          description: ISO 3166 country code. On a paid plan.
         network:
           type: string
-          description: The registry block it was derived from. On a paid plan or a free key's full answers.
+          description: The registry block it was derived from. On a paid plan.
         validated:
           type: boolean
-          description: >-
-            ARIN reports the contact answered its yearly validation. On a paid plan or a free key's
-            full answers.
+          description: ARIN reports the contact answered its yearly validation. On a paid plan.
         unvalidated_since:
           type: string
-          description: Since when it has not. On a paid plan or a free key's full answers.
+          description: Since when it has not. On a paid plan.
       required:
         - email
       description: Where to report abuse, from IP Abuse Contact.
@@ -4661,9 +4388,7 @@ components:
         - domain
         - abuse_email
         - asn
-      description: >-
-        IP Whois's most specific record covering the address. On a paid plan or a free key's full
-        answers.
+      description: IP Whois's most specific record covering the address. On a paid plan.
     Rwhois:
       type: object
       properties:
@@ -4692,9 +4417,7 @@ components:
         - source
         - domain
         - abuse_email
-      description: >-
-        IP RWHOIS's most specific network covering the address. On a paid plan or a free key's full
-        answers.
+      description: IP RWHOIS's most specific network covering the address. On a paid plan.
     ReverseIp:
       type: object
       properties:
@@ -4710,8 +4433,7 @@ components:
         - total
       description: >-
         From Reverse IP: how many registered domains resolve to the address, and the 10 most
-        popular. Its database lists up to 1,000 an address. On a paid plan or a free key's full
-        answers.
+        popular. Its database lists up to 1,000 an address. On a paid plan.
     HostedDomains:
       type: object
       properties:
@@ -4743,7 +4465,7 @@ components:
         - total
       description: >-
         From Reverse ASN: how many registered domains the AS hosts, and the 10 most popular. Its
-        database lists up to 1,000 an AS. On a paid plan or a free key's full answers.
+        database lists up to 1,000 an AS. On a paid plan.
     AsnHostedDomains:
       type: object
       properties:
@@ -4784,76 +4506,71 @@ components:
           description: Its operator's domain.
         type:
           type: string
-          description: The kind of network it runs. On a paid plan or a free key's full answers.
+          description: The kind of network it runs. On a paid plan.
         num_ips:
           type: integer
-          description: IPv4 addresses it announces. On a paid plan or a free key's full answers.
+          description: IPv4 addresses it announces. On a paid plan.
         num_prefixes4:
           type: integer
-          description: IPv4 prefixes it announces. On a paid plan or a free key's full answers.
+          description: IPv4 prefixes it announces. On a paid plan.
         num_prefixes6:
           type: integer
-          description: IPv6 prefixes it announces. On a paid plan or a free key's full answers.
+          description: IPv6 prefixes it announces. On a paid plan.
         rpki_valid:
           type: integer
-          description: Its announcements RPKI calls valid. On a paid plan or a free key's full answers.
+          description: Its announcements RPKI calls valid. On a paid plan.
         rpki_invalid:
           type: integer
-          description: Invalid. On a paid plan or a free key's full answers.
+          description: Invalid. On a paid plan.
         rpki_not_found:
           type: integer
-          description: With no RPKI record. On a paid plan or a free key's full answers.
+          description: With no RPKI record. On a paid plan.
         whois:
           type: object
           additionalProperties:
             type: string
           description: >-
             Its ASN Whois record, every column, empty where the registry states nothing. On a paid
-            plan or a free key's full answers.
+            plan.
         prefixes:
           type: array
           items:
             $ref: '#/components/schemas/AsnPrefix'
-          description: >-
-            What it announces, IPv4 then IPv6, up to 20000 a family. On a paid plan or a free key's
-            full answers.
+          description: What it announces, IPv4 then IPv6, up to 20000 a family. On a paid plan.
         rank:
           type: integer
           description: >-
             Its rank in ASN Extended, by customer cone, 1 the largest; `0` for an AS seen in no AS
-            path. On a paid plan or a free key's full answers.
+            path. On a paid plan.
         tier1:
           type: boolean
           description: >-
             Whether it is one of the transit-free networks at the top of the hierarchy, which get
-            transit from no one and peer with each other. On a paid plan or a free key's full
-            answers.
+            transit from no one and peer with each other. On a paid plan.
         num_upstreams:
           type: integer
-          description: How many AS numbers it gets transit from. On a paid plan or a free key's full answers.
+          description: How many AS numbers it gets transit from. On a paid plan.
         upstreams:
           type: array
           items:
             type: integer
-          description: Those AS numbers, ascending, up to 20000. On a paid plan or a free key's full answers.
+          description: Those AS numbers, ascending, up to 20000. On a paid plan.
         num_peers:
           type: integer
-          description: >-
-            How many AS numbers it exchanges its own and its customers' routes with. On a paid plan
-            or a free key's full answers.
+          description: How many AS numbers it exchanges its own and its customers' routes with. On a paid plan.
         peers:
           type: array
           items:
             type: integer
-          description: Those AS numbers, ascending, up to 20000. On a paid plan or a free key's full answers.
+          description: Those AS numbers, ascending, up to 20000. On a paid plan.
         num_downstreams:
           type: integer
-          description: How many AS numbers it provides transit to. On a paid plan or a free key's full answers.
+          description: How many AS numbers it provides transit to. On a paid plan.
         downstreams:
           type: array
           items:
             type: integer
-          description: Those AS numbers, ascending, up to 20000. On a paid plan or a free key's full answers.
+          description: Those AS numbers, ascending, up to 20000. On a paid plan.
         reverse_asn:
           $ref: '#/components/schemas/ReverseAsn'
         hosted_domains:
@@ -4866,11 +4583,9 @@ components:
         cap_reached:
           type: boolean
           description: >-
-            On every answer to a key, and on no other: `false` while the answer has every field,
-            `true` once its organization's allowance is used and the answer has the basics: a
-            free-plan key's full answers for the UTC day, or a paid key's quota or overage cap. A
-            paid key's lookups answered past it are not billed, and raising or removing the cap in
-            Billing turns it `false` again.
+            On every answer, `false`: a key past its organization's quota, or a paid key's overage
+            cap, is refused with a `429` rather than answered (since 2026-12-04), and the member
+            stays for the clients that read it.
       required:
         - asn
         - name
@@ -4925,7 +4640,7 @@ components:
           description: 'In Domain List: a registered domain.'
         is_disposable:
           type: boolean
-          description: In Disposable Domain. On a paid plan or a free key's full answers.
+          description: In Disposable Domain. On a paid plan.
         has_a:
           type: boolean
           description: It has A records.
@@ -4949,7 +4664,7 @@ components:
             $ref: '#/components/schemas/DomainHost'
           description: >-
             The network announcing each address in `dns.a` and then `dns.aaaa`, from IP ASN; `[]`
-            where it resolves to none. On a paid plan or a free key's full answers.
+            where it resolves to none. On a paid plan.
         reverse_ip:
           $ref: '#/components/schemas/DomainReverseIp'
         cohosted_domains:
@@ -4970,7 +4685,7 @@ components:
         disposable:
           allOf:
             - $ref: '#/components/schemas/DisposableDetail'
-          description: '`{}` when `is_disposable` is false. On a paid plan or a free key''s full answers.'
+          description: '`{}` when `is_disposable` is false. On a paid plan.'
         web:
           $ref: '#/components/schemas/DomainWeb'
         redirects:
@@ -4980,11 +4695,9 @@ components:
         cap_reached:
           type: boolean
           description: >-
-            On every answer to a key, and on no other: `false` while the answer has every field,
-            `true` once its organization's allowance is used and the answer has the basics: a
-            free-plan key's full answers for the UTC day, or a paid key's quota or overage cap. A
-            paid key's lookups answered past it are not billed, and raising or removing the cap in
-            Billing turns it `false` again.
+            On every answer, `false`: a key past its organization's quota, or a paid key's overage
+            cap, is refused with a `429` rather than answered (since 2026-12-04), and the member
+            stays for the clients that read it.
       required:
         - domain
         - is_registered
@@ -5032,7 +4745,7 @@ components:
         - domains
       description: >-
         From Reverse IP: the other registered domains on the domain's first IPv4 address, how many
-        and the 10 most popular. On a paid plan or a free key's full answers.
+        and the 10 most popular. On a paid plan.
     CohostedDomains:
       type: object
       properties:
@@ -5074,7 +4787,7 @@ components:
         - domains
       description: >-
         From Reverse NS: the registered domains using the domain as their nameserver, how many and
-        the 10 most popular. On a paid plan or a free key's full answers.
+        the 10 most popular. On a paid plan.
     DomainReverseMx:
       type: object
       properties:
@@ -5093,7 +4806,7 @@ components:
         - domains
       description: >-
         From Reverse MX: the registered domains using the domain as their mail server, how many and
-        the 10 most popular. On a paid plan or a free key's full answers.
+        the 10 most popular. On a paid plan.
     DomainCompany:
       type: object
       properties:
@@ -5118,7 +4831,7 @@ components:
         - country
       description: >-
         The company IP Company names by the domain, else by its registrable domain: the same company
-        an address lookup shows for its addresses. On a paid plan or a free key's full answers.
+        an address lookup shows for its addresses. On a paid plan.
     DomainWeb:
       type: object
       properties:
@@ -5144,7 +4857,7 @@ components:
         - links
       description: >-
         What our crawl last read of the domain's own home page, every member empty where it holds
-        none. On a paid plan or a free key's full answers.
+        none. On a paid plan.
     DomainWebLinks:
       type: object
       properties:
@@ -5176,7 +4889,7 @@ components:
         - domains
       description: >-
         The registered domains whose home page redirects to this one, how many and the 10 most
-        popular. On a paid plan or a free key's full answers.
+        popular. On a paid plan.
     DomainBacklinks:
       type: object
       properties:
@@ -5193,7 +4906,7 @@ components:
         - domains
       description: >-
         The registered domains whose home page links to this one, how many and the 10 most popular.
-        On a paid plan or a free key's full answers.
+        On a paid plan.
     DomainDns:
       type: object
       properties:
@@ -5223,7 +4936,7 @@ components:
         - mx
         - ns
         - cname
-      description: Its records in Domain DNS, up to 100 a type. On a paid plan or a free key's full answers.
+      description: Its records in Domain DNS, up to 100 a type. On a paid plan.
     DnsAddressRecord:
       type: object
       properties:
@@ -5306,9 +5019,7 @@ components:
         - total
         - ipv4
         - ranges
-      description: >-
-        The organization's IP ranges, from Domain IP Ranges. On a paid plan or a free key's full
-        answers.
+      description: The organization's IP ranges, from Domain IP Ranges. On a paid plan.
     DomainIpRange:
       type: object
       properties:
@@ -5466,8 +5177,7 @@ components:
           description: |
             The plan the organization is on, as an identifier that is never
             renamed or reused: `free` for the free plan, or a paid plan's key.
-            Compare against it and show `name`. On `free`, usage counts the UTC
-            day's lookups answered with every field. The Data plan is a key
+            Compare against it and show `name`. The Data plan is a key
             per quota (`data_1`, `data_2` and on), each named Data.
           example: data_4
         name:
@@ -5514,24 +5224,23 @@ components:
           format: int64
           nullable: true
           description: |
-            Where full answers stop: past it, a paid key is answered with
-            the basics and `cap_reached: true`, uncharged, until the
-            window ends or the cap is raised. `null` means never, which is the
-            normal state of an uncapped paid plan and is not the same as zero.
+            Where the plan's answers stop: past it, a key is refused with a
+            `429` without `Retry-After`, uncharged, until the window ends or
+            the cap is raised. On the free plan it is the quota. `null` means
+            never, which is the
+            normal state of a paid plan with no overage cap and is not the same as zero.
             Above the quota and below this, requests are served and billed as
             overage.
         window_start:
           type: string
           format: date-time
           description: |
-            When the current allowance period began. On the free plan, the
-            start of the UTC day.
+            When the current quota's window began.
         window_end:
           type: string
           format: date-time
           description: |
-            When the allowance next resets. On the free plan, the start of the
-            next UTC day.
+            When the quota next resets.
     EntitlementError:
       type: object
       required:

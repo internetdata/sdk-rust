@@ -18,12 +18,14 @@ Requires Rust 1.85 or newer. Everything is `async` and runs on tokio.
 
 ## Usage
 
-**No API key needed to try it.** A lookup with no key answers the basics: the Tor and relay flags, `is_anycast`, `location` to the country, `asn` without its `type`, and `hostname`. The address's `company` and its `abuse` contact are not in the basics: they come with a free key's full answers or a paid plan. A free key answers more: every field on its organization's first lookups each UTC day, then the basics, which raise `quota_exceeded` ([Errors](#errors)).
+**Start with a free API key**, no card needed: create one in the [console](https://app.internetdata.io) and pass it in. A free key answers the basics on its organization's quota: the Tor, relay and anycast flags, the hostname, `location` to the country and `asn` without its `type`, an AS's registry row, and a domain's registration and record-type flags. Past the quota, each lookup raises `quota_exceeded` until the quota resets ([Errors](#errors)). The Data plan answers every field, the company and its abuse contact, the VPN and proxy flags, the city, WHOIS, the services and a domain's records among them, at the volume you need ([pricing](https://internetdata.io/pricing)).
 
 ```rust
 use internetdata::Client;
 
-let client = Client::new()?;
+let client = Client::builder()
+    .api_key(std::env::var("INTERNETDATA_API_KEY")?)
+    .build()?;
 
 let result = client.lookup("146.70.116.130").await?;
 println!("{}", result.location.country);    // AT
@@ -32,24 +34,20 @@ println!("{}", result.is_tor);              // false
 println!("{}", result.is_anycast);          // false
 ```
 
-### With an API key
+### Every field
 
-A paid plan answers every field: `is_vpn`, `is_hosting`, `is_cdn`, the four proxy flags, `is_bot` and the carrier, satellite and service flags (`is_carrier`, `is_satellite`, `is_ssh`, `is_smtp`, `is_web`, `is_dns_resolver`, `is_bittorrent`) as well, the detail behind each flag, the city-level location, the network's `type` in `asn`, `whois` and `rwhois`, and `user_agent` when you send one ([below](#is-that-crawler-real)). A free account tries every field. Create a key in the console, then pass it in:
+The Data plan answers every field: `is_vpn`, `is_hosting`, `is_cdn`, the four proxy flags, `is_bot` and the carrier, satellite and service flags (`is_carrier`, `is_satellite`, `is_ssh`, `is_smtp`, `is_web`, `is_dns_resolver`, `is_bittorrent`) as well, the detail behind each flag, the city-level location, the network's `type` in `asn`, `whois` and `rwhois`, and `user_agent` when you send one ([below](#is-that-crawler-real)). A free key's answer leaves each of them out:
 
 ```rust
-let client = Client::builder()
-    .api_key(std::env::var("INTERNETDATA_API_KEY")?)
-    .build()?;
-
 let result = client.lookup("146.70.116.130").await?;
-println!("{:?}", result.is_vpn);            // Some(true), on a paid plan
-println!("{:?}", result.location.city);     // Some("Vienna"), on a paid plan
+println!("{:?}", result.is_vpn);            // Some(true), on the Data plan
+println!("{:?}", result.location.city);     // Some("Vienna"), on the Data plan
 
 if let Some(vpn) = result.vpn.as_deref() {
-    println!("{:?}", vpn.provider);         // Some("mullvad"), on a paid plan
+    println!("{:?}", vpn.provider);         // Some("mullvad"), on the Data plan
 }
 if let Some(bot) = result.bot.as_deref() {
-    println!("{:?}", bot.agents);           // Some(["Googlebot"]) for a crawler's address, on a paid plan
+    println!("{:?}", bot.agents);           // Some(["Googlebot"]) for a crawler's address, on the Data plan
 }
 ```
 
@@ -69,7 +67,7 @@ let client = Client::builder().api_key(key).timeout(Duration::from_secs(5)).buil
 
 ### Is that crawler real?
 
-Pass the `User-Agent` header of the request you are deciding on, and on a paid plan or a free key's full answers the answer carries `user_agent`: the agent it names and whether this address bears it out. A real Googlebot's address reads `verified`, and a scraper posing as Googlebot `spoofed`:
+Pass the `User-Agent` header of the request you are deciding on, and on the Data plan the answer carries `user_agent`: the agent it names and whether this address bears it out. A real Googlebot's address reads `verified`, and a scraper posing as Googlebot `spoofed`:
 
 ```rust
 use internetdata::{BatchOptions, LookupOptions, Verdict};
@@ -101,7 +99,7 @@ let result = client.my_ip().await?;
 println!("{}", result.ip);   // the address we saw this call come from
 ```
 
-Same answer `lookup` would give for that address, and the same cost against your allowance. It is deliberately not cached: which address you are is the whole question, and a machine that moves between networks would otherwise be told where it used to be.
+Same answer `lookup` would give for that address, and it counts against your organization's quota the same way. It is deliberately not cached: which address you are is the whole question, and a machine that moves between networks would otherwise be told where it used to be.
 
 ### Your plan and usage
 
@@ -110,10 +108,10 @@ let acct = client.my_entitlement().await?;
 println!("{}", acct.plan.key);            // free
 println!("{}", acct.plan.name);           // Free, the name to show
 println!("{}", acct.usage.requests);      // 42
-println!("{}", acct.usage.window_end);    // when the allowance resets
+println!("{}", acct.usage.window_end);    // when the quota resets
 ```
 
-Usage counts against the anniversary of your subscription on a paid plan, not the calendar month and not the billing period, and against the UTC day on the free plan; it is the same number a lookup is gated on. `hard_limit` is `None` on an uncapped plan, which is not the same as zero.
+Usage counts against your organization's quota, from `window_start` to `window_end`: the same number a lookup is gated on. `hard_limit` is where answers stop (on the free plan, the quota); `None` means never, the normal state of a paid plan with no overage cap, which is not the same as zero.
 
 `my_ip_with` and `my_entitlement_with` take this call's own retry budget and timeout, the same as `lookup_with`.
 
@@ -138,7 +136,7 @@ for (ip, result) in &results {
 
 Results are keyed by address and in the order you first listed each one, so duplicates in your list collapse into a single entry and one address failing never loses the rest: it carries its error as its value, with the status the API would have given that address on its own.
 
-There's no limit on how many addresses you pass. How many chunks are in flight at once, how many times a failed chunk is retried, and how long each attempt may take are configurable per call:
+You can pass any number of addresses. How many chunks are in flight at once, how many times a failed chunk is retried, and how long each attempt may take are configurable per call:
 
 ```rust
 let results = client
@@ -166,7 +164,7 @@ println!("{}", domain.is_registered);        // true
 Address lookups are cached by default, so repeat lookups of the same address are free:
 
 ```rust
-let client = Client::new()?;
+let client = Client::builder().api_key(key).build()?;
 
 let result = client.lookup("146.70.116.130").await?;
 println!("{}", result.location.country);    // AT, API request
@@ -180,8 +178,8 @@ You can change the default cache variables (max size, TTL, etc) on initializatio
 ```rust
 use std::time::Duration;
 
-let client = Client::builder().cache(50_000, Duration::from_secs(6 * 60 * 60)).build()?;
-let client_no_cache = Client::builder().no_cache().build()?;
+let client = Client::builder().api_key(key.clone()).cache(50_000, Duration::from_secs(6 * 60 * 60)).build()?;
+let client_no_cache = Client::builder().api_key(key).no_cache().build()?;
 ```
 
 ### Private and reserved addresses
@@ -219,8 +217,8 @@ use internetdata::ErrorKind;
 match client.lookup("146.70.116.130").await {
     Ok(result) => println!("{}", result.location.country),
     Err(err) => match err.capped().and_then(|capped| capped.lookup()) {
-        // This organization's lookups with every field are used up: the answer has the basics.
-        Some(result) => println!("{} (the basics)", result.location.country),
+        // An answer that carries a true `cap_reached`, raised with the answer attached.
+        Some(result) => println!("{} (capped)", result.location.country),
         None => println!("{} {}", err.kind(), err.retryable()),
     },
 }
@@ -228,9 +226,11 @@ match client.lookup("146.70.116.130").await {
 
 `kind()` is one of `BadRequest`, `Unauthorized`, `Forbidden`, `RateLimited`, `QuotaExceeded`, `ServerError`, `Network` or `Io`, the last of which is a database transfer that could not be written or that ended early. `message()` carries the API's own reason, such as `invalid API key` from a lookup or `NOT_LICENSED` from a database call.
 
-A key whose organization has used up its lookups with every field (a free key's for the UTC day, a paid key's quota or overage cap) is answered the basics with `cap_reached: true`, and that answer fails the call as `Error::Capped`: `kind()` is `QuotaExceeded`, `status()` is 200, `retryable()` is false and `message()` says `this organization's lookups with every field are used up; this answer has the basics`. Catching it is the way to carry on, since it holds the answer: `capped()` returns it as the call's own type, `lookup()` for an address (`lookup`, `my_ip` and each entry of a batch), `asn()` for `lookup_asn` and `domain()` for `lookup_domain`. No setting turns it off. A batch holds it as that address's value, and the rest of the batch is answered. A private address and a lookup with no key never raise it, and a capped answer is cached for a minute at most, raising each time.
+A spent quota is a `429` without `Retry-After`: the organization's quota is spent (or a paid key's overage cap is reached), and it lasts until the quota resets, so it is `QuotaExceeded` and never retried. A batch holds it as the value of each address in the request it stopped, and the rest of the batch is answered.
 
-Note that `RateLimited` and `QuotaExceeded` both arrive as HTTP 429 and are not the same thing. A rate limit carries `Retry-After`, and retrying after it works; one without it is `QuotaExceeded`. The library retries rate limits for you, but never `QuotaExceeded`. The API itself always sends `Retry-After` with a 429, so that one comes from something in between, such as a proxy; a key past its organization's allowance gets the capped answer above instead.
+An answer that carries a true `cap_reached` (none does today) fails the call as `Error::Capped`, so an integration never runs on without the fields it was built on: `kind()` is `QuotaExceeded`, `status()` is 200 and `retryable()` is false. `capped()` returns the answer as the call's own type, `lookup()` for an address (`lookup`, `my_ip` and each entry of a batch), `asn()` for `lookup_asn` and `domain()` for `lookup_domain`. No setting turns it off. A batch holds it as that address's value. A private address never raises it, and a capped answer is cached for a minute at most, raising each time.
+
+Note that `RateLimited` and `QuotaExceeded` both arrive as HTTP 429 and are not the same thing. A rate limit carries `Retry-After`, and retrying after it works; a spent quota is a 429 without it, which is `QuotaExceeded`. The library retries rate limits for you, but never `QuotaExceeded`.
 
 ### Database downloads
 
@@ -400,13 +400,13 @@ There is no blocking facade, on purpose: `reqwest::blocking` builds its own runt
 
 ```rust
 let runtime = tokio::runtime::Runtime::new()?;
-let client = Client::new()?;
+let client = Client::builder().api_key(key).build()?;
 let result = runtime.block_on(client.lookup("146.70.116.130"))?;
 ```
 
 ### Absent is not false
 
-The basics leave out `is_vpn`, `is_hosting`, `is_cdn`, the four proxy flags, `is_bot` and the carrier, satellite and service flags, the detail behind every flag but Tor's and relay's, `company`, `abuse`, `user_agent`, and the paid members of the shared objects, `location.city` and `asn.type` among them. Every answer to a key carries `cap_reached`, `false` while the answer has every field. Every member an answer can leave out is an `Option`, because your key decides which of them the API sends: the eight flags `is_bot`, `is_carrier`, `is_satellite`, `is_ssh`, `is_smtp`, `is_web`, `is_dns_resolver` and `is_bittorrent`, `asn.type`, `company` and `abuse` included. `None` means "not in this answer", which is not the same answer as `Some(false)`, which means "checked, and no". A member the answer does serve is read as served, and a `company` or `abuse` that is `null` or missing its own `name` and `domain`, or `email`, fails the call.
+The basics leave out `is_vpn`, `is_hosting`, `is_cdn`, the four proxy flags, `is_bot` and the carrier, satellite and service flags, the detail behind every flag but Tor's and relay's, `company`, `abuse`, `user_agent`, and the paid members of the shared objects, `location.city` and `asn.type` among them. Every answer carries `cap_reached`, which is always `false` and stays for the clients that read it. Every member an answer can leave out is an `Option`, because your key decides which of them the API sends: the eight flags `is_bot`, `is_carrier`, `is_satellite`, `is_ssh`, `is_smtp`, `is_web`, `is_dns_resolver` and `is_bittorrent`, `asn.type`, `company` and `abuse` included. `None` means "not in this answer", which is not the same answer as `Some(false)`, which means "checked, and no". A member the answer does serve is read as served, and a `company` or `abuse` that is `null` or missing its own `name` and `domain`, or `email`, fails the call.
 
 ```rust
 result.is_hosting.unwrap_or(false);   // when you only want the flag

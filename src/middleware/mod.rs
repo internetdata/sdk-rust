@@ -69,9 +69,9 @@ pub type Warn = Arc<dyn Fn(&str) + Send + Sync>;
 
 /// How a middleware behaves.
 ///
-/// Everything is optional, though a server almost certainly wants an
-/// [`Options::api_key`]: without one a lookup answers the basics, and every
-/// lookup shares the daily allowance of the server's one address.
+/// Everything is optional, though a server wants an [`Options::api_key`]:
+/// create a free one in the [console](https://app.internetdata.io). Every lookup
+/// your server makes counts against its organization's quota.
 ///
 /// Built with [`Options::new`] and its setters, never as a struct literal: a
 /// field added later is not a break.
@@ -110,9 +110,9 @@ pub struct Options {
     /// verdict could only be `not_bot`. One address is looked up with at most
     /// [`MAX_AGENTS_PER_ADDRESS`] crawler agents an hour: past those its lookup
     /// sends none, and a request passes as a crawler only where the answer's
-    /// `bot.verified` is true. A keyless client, or a free key past its day's
-    /// full answers, is never answered a verdict, so nothing is let through
-    /// and [`Options::on_missing_field`] says so once. Off by default, so the
+    /// `bot.verified` is true. A free key is never answered a verdict, which is
+    /// the Data plan's, so nothing is let through and
+    /// [`Options::on_missing_field`] says so once. Off by default, so the
     /// cache holds one answer per address rather than one per agent.
     pub allow_bots: bool,
 
@@ -121,8 +121,8 @@ pub struct Options {
     pub on_warn: Option<Warn>,
 
     /// Where the error-level message goes when a lookup is capped: the key's
-    /// organization has used up its lookups with every field, so the lookup
-    /// failed with `quota_exceeded` and the request went on without an answer.
+    /// organization has spent its quota, so the lookup failed with
+    /// `quota_exceeded` and the request went on without an answer.
     /// Said at most once a minute per middleware. Defaults to `eprintln!`.
     pub on_error: Option<Warn>,
 }
@@ -361,8 +361,7 @@ impl Core {
         if agent.is_some() && !result.is_bogon && result.user_agent.is_none() {
             self.report(
                 "allow_bots sent the request's user agent, and the answer carries no user_agent \
-                 verdict, so no crawler is let through: a keyless client, or a free key past its \
-                 day's full answers, is never answered one"
+                 verdict, so no crawler is let through: the verdict is the Data plan's"
                     .to_owned(),
             )?;
         }
@@ -432,8 +431,8 @@ impl Core {
     }
 
     /// A capped lookup is the one failure that is not an outage: the site's own
-    /// allowance is used up, and every request fails open until it is raised. So
-    /// it is said loudly, at error level, and still only once a minute.
+    /// quota is spent, and every request fails open until it resets. So it is
+    /// said loudly, at error level, and still only once a minute.
     fn log_capped(&self, error: &Error) {
         let due = match self.capped.lock() {
             Ok(mut throttle) => throttle.due(Instant::now()),
@@ -444,7 +443,7 @@ impl Core {
         }
         let message = format!(
             "the lookup failed with {}: {}. Requests go on without an answer attached \
-             (refused under fail_closed) until the allowance is raised",
+             (refused under fail_closed) until the quota resets",
             error.kind(),
             error.message()
         );

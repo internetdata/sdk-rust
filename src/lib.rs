@@ -3,16 +3,21 @@
 //! domain, and the licensed databases themselves, their metadata and their
 //! checksums.
 //!
-//! Start with [`Client::new`] and [`Client::lookup`]. No API key is needed to
-//! try it: without one a lookup answers the basics. A free key answers more:
-//! every field on its organization's first lookups each UTC day, then the
-//! basics. A batch needs a paid plan, and the databases a key carrying the
-//! `db.download` scope, reached through [`Client::database`]. The OAuth
-//! sign-in, by device flow or by authorization code, is [`Client::oauth`].
+//! Start with a free API key, no card needed: create one in the
+//! [console](https://app.internetdata.io) and pass it to [`Client::builder`].
+//! A free key answers the basics on its organization's quota. Past the quota,
+//! each lookup raises `quota_exceeded` until the quota resets. The Data plan
+//! answers every field, at the volume you need
+//! ([pricing](https://internetdata.io/pricing)). A batch needs a paid plan, and
+//! the databases a key carrying the `db.download` scope, reached through
+//! [`Client::database`]. The OAuth sign-in, by device flow or by authorization
+//! code, is [`Client::oauth`].
 //!
 //! ```no_run
-//! # async fn run() -> Result<(), internetdata::Error> {
-//! let client = internetdata::Client::new()?;
+//! # async fn run() -> Result<(), Box<dyn std::error::Error>> {
+//! let client = internetdata::Client::builder()
+//!     .api_key(std::env::var("INTERNETDATA_API_KEY")?)
+//!     .build()?;
 //!
 //! let result = client.lookup("146.70.116.130").await?;
 //! println!("{}", result.location.country);
@@ -26,25 +31,25 @@
 //! which of them the API sends. `None` means "not in this answer", which is a
 //! different answer from `Some(false)`. Read the option itself wherever that
 //! matters, or `unwrap_or(false)` when all you want to know is whether an
-//! address is flagged. That includes the eight flags a paid plan or a free key's
-//! full answers serve and the basics do not (`is_bot`, `is_carrier`,
-//! `is_satellite`, `is_ssh`, `is_smtp`, `is_web`, `is_dns_resolver` and
-//! `is_bittorrent`), the network's `asn.type`, and the address's `company` and
-//! `abuse`.
+//! address is flagged. That includes the eight flags the Data plan serves and
+//! the basics do not (`is_bot`, `is_carrier`, `is_satellite`, `is_ssh`,
+//! `is_smtp`, `is_web`, `is_dns_resolver` and `is_bittorrent`), the network's
+//! `asn.type`, and the address's `company` and `abuse`.
 //!
-//! # A capped answer raises
+//! # A spent quota raises
 //!
-//! A key whose organization has used up its lookups with every field is answered
-//! the basics with `cap_reached: true`, and that answer fails the call as
-//! [`Error::Capped`], whose kind is [`ErrorKind::QuotaExceeded`]. It is never
-//! retried, and it carries the answer, so a catch still has the basics:
+//! The API answers a spent quota with a `429`, raised as
+//! [`ErrorKind::QuotaExceeded`] and never retried. An answer with a true
+//! `cap_reached` (none does today) raises [`Error::Capped`], whose kind is also
+//! [`ErrorKind::QuotaExceeded`], with the answer as `result`, so an integration
+//! never runs on without the fields it was built on:
 //!
 //! ```no_run
 //! # async fn run(client: internetdata::Client) {
 //! match client.lookup("146.70.116.130").await {
 //!     Ok(result) => println!("{}", result.location.country),
 //!     Err(err) => match err.capped().and_then(|capped| capped.lookup()) {
-//!         Some(result) => println!("{} (the basics)", result.location.country),
+//!         Some(result) => println!("{} (capped)", result.location.country),
 //!         None => println!("{} {}", err.kind(), err.retryable()),
 //!     },
 //! }
@@ -56,13 +61,15 @@
 //! Everything here is `async` on tokio, and there is no blocking facade.
 //! `reqwest::blocking` builds its own runtime and PANICS when constructed inside
 //! one, so a facade would fail for exactly the callers most likely to reach for
-//! it. A caller with no runtime writes the three lines that make the cost
+//! it. A caller with no runtime writes the lines that make the cost
 //! visible:
 //!
 //! ```no_run
 //! # fn run() -> Result<(), Box<dyn std::error::Error>> {
 //! let runtime = tokio::runtime::Runtime::new()?;
-//! let client = internetdata::Client::new()?;
+//! let client = internetdata::Client::builder()
+//!     .api_key(std::env::var("INTERNETDATA_API_KEY")?)
+//!     .build()?;
 //! let result = runtime.block_on(client.lookup("146.70.116.130"))?;
 //! # let _ = result;
 //! # Ok(())

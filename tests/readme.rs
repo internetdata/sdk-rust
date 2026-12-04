@@ -13,15 +13,13 @@ use internetdata::{
 };
 
 async fn lookup_snippets() -> Result<(), Box<dyn std::error::Error>> {
-    let client = Client::new()?;
+    let client = Client::builder().api_key(std::env::var("INTERNETDATA_API_KEY")?).build()?;
 
     let result = client.lookup("146.70.116.130").await?;
     println!("{}", result.location.country);
     println!("{}", result.asn.name);
     println!("{}", result.is_tor);
     println!("{}", result.is_anycast);
-
-    let client = Client::builder().api_key(std::env::var("INTERNETDATA_API_KEY")?).build()?;
 
     let result = client.lookup("146.70.116.130").await?;
     println!("{:?}", result.is_vpn);
@@ -85,7 +83,8 @@ async fn lookup_snippets() -> Result<(), Box<dyn std::error::Error>> {
     let domain = client.lookup_domain("example.com").await?;
     println!("{}", domain.is_registered);
 
-    let client = Client::new()?;
+    let key = std::env::var("INTERNETDATA_API_KEY")?;
+    let client = Client::builder().api_key(key.clone()).build()?;
 
     let result = client.lookup("146.70.116.130").await?;
     println!("{}", result.location.country);
@@ -93,8 +92,11 @@ async fn lookup_snippets() -> Result<(), Box<dyn std::error::Error>> {
     let result2 = client.lookup("146.70.116.130").await?;
     println!("{}", result2.location.country);
 
-    let client = Client::builder().cache(50_000, Duration::from_secs(6 * 60 * 60)).build()?;
-    let client_no_cache = Client::builder().no_cache().build()?;
+    let client = Client::builder()
+        .api_key(key.clone())
+        .cache(50_000, Duration::from_secs(6 * 60 * 60))
+        .build()?;
+    let client_no_cache = Client::builder().api_key(key).no_cache().build()?;
 
     let result = client.lookup("192.168.1.1").await?;
     result.is_bogon;
@@ -108,7 +110,7 @@ async fn lookup_snippets() -> Result<(), Box<dyn std::error::Error>> {
     match client.lookup("146.70.116.130").await {
         Ok(result) => println!("{}", result.location.country),
         Err(err) => match err.capped().and_then(|capped| capped.lookup()) {
-            Some(result) => println!("{} (the basics)", result.location.country),
+            Some(result) => println!("{} (capped)", result.location.country),
             None => println!("{} {}", err.kind(), err.retryable()),
         },
     }
@@ -238,7 +240,8 @@ async fn register_snippet() -> Result<(), Box<dyn std::error::Error>> {
 
 fn blocking_snippet() -> Result<(), Box<dyn std::error::Error>> {
     let runtime = tokio::runtime::Runtime::new()?;
-    let client = Client::new()?;
+    let key = std::env::var("INTERNETDATA_API_KEY")?;
+    let client = Client::builder().api_key(key).build()?;
     let result = runtime.block_on(client.lookup("146.70.116.130"))?;
     Ok(())
 }

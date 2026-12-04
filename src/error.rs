@@ -25,7 +25,7 @@ pub enum Error {
         message: String,
         status: u16,
         /// How long the server asked us to wait. `None` when it did not ask,
-        /// which on a 429 means an allowance is spent rather than throttled.
+        /// which on a 429 means the quota is spent rather than throttled.
         retry_after: Option<Duration>,
     },
 
@@ -39,19 +39,16 @@ pub enum Error {
     /// what tells those apart.
     Io(std::io::Error),
 
-    /// The API answered, with the basics only: the key's organization has used up
-    /// its lookups with every field (a free key's for the UTC day, a paid key's
-    /// quota or overage cap), and the answer carries `cap_reached: true`. Its
-    /// [`ErrorKind`] is [`ErrorKind::QuotaExceeded`], its status 200, and it is
-    /// never retried. Catching it is the one way to carry on: `result` is the
-    /// answer the call would have returned, so a catch still has the basics.
+    /// The API answered with a true `cap_reached` (none does today). The call
+    /// raises it, so an integration never runs on without the fields it was
+    /// built on. Its [`ErrorKind`] is [`ErrorKind::QuotaExceeded`], its status
+    /// 200, and it is never retried. `result` is the answer the call would have
+    /// returned.
     ///
-    /// A bogon and an answer without a key never raise it, and no client option
-    /// turns it off. A batch holds it as the entry's value, and the batch still
-    /// returns.
+    /// A bogon never raises it, and no client option turns it off. A batch holds
+    /// it as the entry's value, and the batch still returns.
     Capped {
-        /// Always: this organization's lookups with every field are used up; this
-        /// answer has the basics.
+        /// The same sentence for every capped answer.
         message: String,
         /// The answer, as the call's own type: [`CappedAnswer::Lookup`] from
         /// [`Client::lookup`](crate::Client::lookup), a batch entry and
@@ -67,7 +64,7 @@ pub enum Error {
     Config(String),
 }
 
-/// The answer a capped call carried: the basics, as the type the call returns.
+/// The answer a capped call carried, as the type the call returns.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub enum CappedAnswer {
@@ -154,11 +151,12 @@ impl From<std::io::Error> for Error {
 /// [`ErrorKind::RateLimited`] and [`ErrorKind::QuotaExceeded`] both arrive as
 /// HTTP 429 and are NOT the same thing. A rate limit is the API protecting
 /// itself, carries `Retry-After`, and retrying works. A spent quota carries no
-/// such header, and retrying will not help until the window rolls over or the
-/// limit is raised. The header is the only thing that distinguishes them.
+/// such header, and retrying will not help until the quota resets or a paid
+/// plan's overage cap is raised. The header is the only thing that
+/// distinguishes them.
 ///
 /// [`ErrorKind::QuotaExceeded`] is also what [`Error::Capped`] is, an answer
-/// with the basics carrying `cap_reached: true`, which arrives as HTTP 200.
+/// carrying a true `cap_reached` (none does today), which arrives as HTTP 200.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ErrorKind {
     BadRequest,
@@ -270,7 +268,7 @@ impl Error {
 
     /// A per-entry failure inside a successful batch: the status the single
     /// lookup would have answered, and its message, with no headers at all - so
-    /// a 429 here is a spent allowance, which is the only kind the API puts in
+    /// a 429 here is a spent quota, which is the only kind the API puts in
     /// an entry.
     pub(crate) fn from_entry(status: u16, message: &str) -> Self {
         Self::Api {
@@ -303,7 +301,7 @@ impl Error {
 /// rather than written twice.
 pub(crate) fn kind_for_status(status: u16, retry_after: Option<Duration>) -> ErrorKind {
     match status {
-        // Present means transient, absent means an allowance is spent. Nothing
+        // Present means transient, absent means the quota is spent. Nothing
         // else in the response separates the two.
         429 if retry_after.is_some() => ErrorKind::RateLimited,
         429 => ErrorKind::QuotaExceeded,
