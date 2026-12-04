@@ -686,11 +686,33 @@ async fn a_key_is_trimmed_and_a_blank_one_is_no_key() {
     assert_eq!(calls[3].header("authorization"), Some(format!("Bearer {KEY}").as_str()));
 }
 
+/// A key holding a character past ASCII goes out as its UTF-8 bytes. Built as a
+/// `String` header value it failed every call as a retried `network` error with
+/// nothing sent, through 4.1.0.
+#[tokio::test]
+async fn a_key_holding_characters_past_ascii_is_sent_as_utf8() {
+    let stub = Stub::start([(LIST.to_owned(), Route::ok(r#"{"databases":[]}"#))]).await;
+    let keys = ["sk-t\u{e9}st", "sk-\u{4e2d}\u{6587}", "sk\u{2028}test"];
+
+    for key in keys {
+        let client = stub.anonymous().api_key(key).retries(0).build().expect(key);
+        client.database().list().await.expect(key);
+    }
+
+    let calls = stub.requests();
+    assert_eq!(calls.len(), keys.len());
+    for (call, key) in calls.iter().zip(keys) {
+        assert_eq!(call.header("authorization"), Some(format!("Bearer {key}").as_str()));
+    }
+}
+
 /// reqwest failed every call with such a key as a retried `network` error with
 /// nothing sent, and a tab went out on the wire.
 #[test]
 fn a_key_holding_a_control_character_is_refused_at_build() {
-    for key in ["sk\u{1}test", "sk-test\u{7f}", "sk\ttest", "sk-test\r\nX-Injected: 1"] {
+    for key in
+        ["sk\u{1}test", "sk-test\u{7f}", "sk\ttest", "sk-test\r\nX-Injected: 1", "sk\u{85}test"]
+    {
         let err = internetdata::Client::builder().api_key(key).build().expect_err(key);
         assert_eq!(err.kind(), ErrorKind::BadRequest, "{key:?}");
         assert!(err.to_string().contains("control character"), "{err}");

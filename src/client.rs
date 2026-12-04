@@ -732,6 +732,22 @@ impl ClientBuilder {
         if api_key.as_deref().is_some_and(|key| key.chars().any(char::is_control)) {
             return Err(Error::Config("the API key holds a control character".to_owned()));
         }
+        // From the key's bytes: a `String` header value takes visible ASCII
+        // alone, so a key holding `é` or `中` failed every call as a retried
+        // network error with nothing sent. The bytes go out as UTF-8.
+        let authorization = api_key
+            .map(|key| {
+                let mut value =
+                    reqwest::header::HeaderValue::from_bytes(format!("Bearer {key}").as_bytes())
+                        .map_err(|_| {
+                            Error::Config(
+                                "the API key holds a character a header cannot carry".to_owned(),
+                            )
+                        })?;
+                value.set_sensitive(true);
+                Ok::<_, Error>(value)
+            })
+            .transpose()?;
 
         let http = match self.http_client {
             Some(client) => client,
@@ -756,7 +772,7 @@ impl ClientBuilder {
         #[cfg(test)]
         let expiries = Arc::clone(&life.expiries);
         Ok(Client(Arc::new(Inner {
-            transport: Transport::new(http, base_url, oauth_base_url, api_key),
+            transport: Transport::new(http, base_url, oauth_base_url, authorization),
             cache: (!self.cache_off)
                 .then(|| Cache::builder().max_capacity(capacity).expire_after(life).build()),
             flights: Flights::default(),

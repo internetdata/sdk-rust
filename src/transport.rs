@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use chrono::TimeZone;
-use reqwest::header::{AUTHORIZATION, CONTENT_TYPE, HeaderMap, RETRY_AFTER};
+use reqwest::header::{AUTHORIZATION, CONTENT_TYPE, HeaderMap, HeaderValue, RETRY_AFTER};
 use serde::de::DeserializeOwned;
 
 use crate::error::{Error, ErrorKind, kind_for_status};
@@ -19,7 +19,9 @@ pub(crate) struct Transport {
     base_url: String,
     /// Where the OAuth requests go, the authorization server's own host.
     oauth_base_url: String,
-    api_key: Option<String>,
+    /// `Bearer <key>`, built once from the key's UTF-8 bytes and marked
+    /// sensitive; `None` sends no `Authorization` at all.
+    authorization: Option<HeaderValue>,
 }
 
 impl Transport {
@@ -27,9 +29,9 @@ impl Transport {
         http: reqwest::Client,
         base_url: String,
         oauth_base_url: String,
-        api_key: Option<String>,
+        authorization: Option<HeaderValue>,
     ) -> Self {
-        Self { http, base_url, oauth_base_url, api_key }
+        Self { http, base_url, oauth_base_url, authorization }
     }
 
     /// What every OAuth path is appended to, with no trailing `/`.
@@ -62,8 +64,8 @@ impl Transport {
     ) -> Result<T, Error> {
         let url = format!("{}{}", self.base_url, path);
         let mut request = self.http.post(url).json(body).timeout(timeout);
-        if let Some(key) = &self.api_key {
-            request = request.header(AUTHORIZATION, format!("Bearer {key}"));
+        if let Some(value) = &self.authorization {
+            request = request.header(AUTHORIZATION, value.clone());
         }
         decode(request.send().await?).await
     }
@@ -211,8 +213,8 @@ impl Transport {
         // generated client sends a configured key both of those ways whenever
         // one is set; a key belongs in one header, not in a query string a
         // proxy will log.
-        if let Some(key) = &self.api_key {
-            request = request.header(AUTHORIZATION, format!("Bearer {key}"));
+        if let Some(value) = &self.authorization {
+            request = request.header(AUTHORIZATION, value.clone());
         }
         Ok(request.send().await?)
     }
