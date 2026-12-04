@@ -2,6 +2,13 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.2.2 are described by their release commits.
 
+## 4.1.1 - 2026-12-04
+
+### Fixes
+
+- Send an API key holding characters past ASCII as UTF-8 ([`1679f06`](https://github.com/internetdata/sdk-rust/commit/1679f06255f5399741aa383ddf1090715cb51bc4))
+- Keep a download link out of a network error's text ([`ae2821b`](https://github.com/internetdata/sdk-rust/commit/ae2821b6715d4a3fd179d5c9839a5bb830e6950b))
+
 ## 4.1.0 - 2026-12-03
 
 ### Features
