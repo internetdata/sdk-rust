@@ -142,6 +142,27 @@ async fn a_truncated_download_bytes_fails_rather_than_returning_a_short_buffer()
     assert!(err.retryable(), "a transfer that ended early is worth another attempt: {err}");
 }
 
+/// A download link's query is a signature, a credential while it lasts, so a
+/// failed transfer's error never carries it: through 4.1.0 a refused connection
+/// printed the whole link.
+#[tokio::test]
+async fn a_failed_transfer_never_prints_the_download_link() {
+    let stub = Stub::start([]).await;
+    let location = "http://127.0.0.1:1/files/bogon_ip_v1.csv.gz?X-Amz-Signature=secretsignature";
+    stub.route(DOWNLOAD, Route::json(302, "").header("Location", location));
+    let client = stub.client().retries(0).build().expect("build");
+
+    let err = client
+        .database()
+        .download_bytes(DATASET, DatabaseFormat::Csvgz)
+        .await
+        .expect_err("nothing listens on port 1");
+
+    assert_eq!(err.kind(), ErrorKind::Network, "{err}");
+    let shown = format!("{err} {err:?}");
+    assert!(!shown.contains("secretsignature"), "the link reached the error: {shown}");
+}
+
 /// A license refusal is a client error: it carries the API's own `rc`, it is not
 /// retried, and it never reaches object storage at all.
 #[tokio::test]

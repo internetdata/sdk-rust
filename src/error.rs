@@ -136,7 +136,9 @@ impl std::error::Error for Error {
 
 impl From<reqwest::Error> for Error {
     fn from(e: reqwest::Error) -> Self {
-        Self::Network(e)
+        // Without its URL: a download link's query is a signature, a bearer
+        // credential while it lasts, and an error's text ends up in logs.
+        Self::Network(e.without_url())
     }
 }
 
