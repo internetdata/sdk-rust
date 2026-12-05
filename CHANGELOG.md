@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.2.2 are described by their release commits.
 
+## 4.2.0 - 2026-12-05
+
+### Features
+
+- Read whether an address is an ISP proxy: is_ispproxy and ispproxy ([`887d0b7`](https://github.com/internetdata/sdk-rust/commit/887d0b78907c92b5f683fef3572b67ae2fa3c2d0))
+
 ## 4.1.1 - 2026-12-04
 
 ### Fixes
