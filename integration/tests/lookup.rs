@@ -2,15 +2,17 @@
 // real API.
 //
 // Without a key on production and on staging, where a lookup answers the
-// basics, and with the staging key on staging. Nothing here pins a field COUNT:
-// what holds on every plan is that the answer the client holds is the answer
-// the wire carried, member for member, so a served false survives and a member
-// the plan leaves out stays absent. The key's plan is read from its entitlement
-// rather than assumed, so a change of plan stays a change of plan.
+// basics, and with the staging key on staging, a free key's: the same basics on
+// its organization's quota, and past the quota a 429. Nothing here pins a field
+// COUNT: what holds on every plan is that the answer the client holds is the
+// answer the wire carried, member for member, so a served false survives and a
+// member the plan leaves out stays absent. The key's plan is read from its
+// entitlement rather than assumed, so a change of plan stays a change of plan.
 
 use std::collections::BTreeSet;
 
-use internetdata::{BatchOptions, CappedAnswer, Error, ErrorKind};
+use internetdata::{BatchOptions, Client, Error, ErrorKind};
+use internetdata_integration::recorder::Recorder;
 use internetdata_integration::{
     PROBE, PROBE_ASN, PROBE_DOMAIN, PROD, STAGING, assert_same_answer, client_for,
     keyless_client_for, skip_reason, skip_unless,
@@ -36,8 +38,9 @@ async fn a_lookup_without_a_key_is_answered_on_production_and_staging() {
         let held = serde_json::to_value(&result.answer).expect("re-encoding");
         assert_same_answer(origin, &wire, &held);
         // The one assertion a stub cannot make honestly: the basics leave the
-        // paid flags out, so they are ABSENT rather than false.
+        // paid members out, so they are ABSENT rather than false.
         assert_eq!(result.is_vpn, None, "{origin}: the basics carry no is_vpn");
+        assert_no_paid_member(origin, &wire);
         assert_eq!(
             result.cap_reached, None,
             "{origin}: an answer without a key carries no cap_reached"
@@ -86,7 +89,9 @@ async fn a_bogon_is_answered_without_touching_the_network() {
 
 #[tokio::test]
 async fn a_batch_without_a_key_is_refused_once_and_its_bogon_still_answered() {
-    let (client, recorder) = keyless_client_for(STAGING).await;
+    // The default retries, unlike the lookups' none: this test is that a refusal is not retried.
+    let recorder = Recorder::start(STAGING, None).await;
+    let client = Client::builder().base_url(&recorder.base_url).build().expect("building");
 
     // Two addresses on the wire: a keyless batch of one is answered as its lookup.
     let answers = client.lookup_batch([PROBE, "8.8.8.8", "10.0.0.1"], BatchOptions::new()).await;
@@ -107,74 +112,133 @@ async fn a_batch_without_a_key_is_refused_once_and_its_bogon_still_answered() {
     assert_eq!(sent, BTreeSet::from([PROBE, "8.8.8.8"]), "the batch sent the wrong addresses");
 }
 
-/// What a keyed call reads: its answer, or the error a capped answer raises,
-/// whose result is that answer. The key's organization usually has its day's
-/// full lookups spent, so which of the two a call gets is the day's, and every
-/// assertion below holds by relation to it, never to a count or a fixed field set.
-fn answer_or_capped<T: Clone>(
+/// The members a paid plan adds to an address's answer, by wire name: the flags,
+/// the detail behind every flag but Tor's and relay's, `company`, `abuse` and
+/// `user_agent`. A free key's answer and a keyless one carry none of them, so
+/// each reads ABSENT rather than false, `is_ispproxy` and `ispproxy` among them.
+const PAID_MEMBERS: [&str; 35] = [
+    "is_vpn",
+    "is_hosting",
+    "is_cdn",
+    "is_resproxy",
+    "is_dcproxy",
+    "is_mobproxy",
+    "is_ispproxy",
+    "is_pubproxy",
+    "is_bot",
+    "is_carrier",
+    "is_satellite",
+    "is_ssh",
+    "is_smtp",
+    "is_web",
+    "is_dns_resolver",
+    "is_bittorrent",
+    "vpn",
+    "hosting",
+    "cdn",
+    "resproxy",
+    "dcproxy",
+    "mobproxy",
+    "ispproxy",
+    "pubproxy",
+    "bot",
+    "carrier",
+    "satellite",
+    "ssh",
+    "smtp",
+    "web",
+    "dns_resolver",
+    "bittorrent",
+    "company",
+    "abuse",
+    "user_agent",
+];
+
+fn assert_no_paid_member(label: &str, wire: &Value) {
+    let wire = wire.as_object().expect("the answer is an object");
+    for member in PAID_MEMBERS {
+        assert!(!wire.contains_key(member), "{label}: the basics carry {member}");
+    }
+}
+
+/// What a keyed call reads: its answer, or the 429 a spent quota gets, raised
+/// as `quota_exceeded`, with no `Retry-After` and sent once. The key's
+/// organization shares its quota with every CI run, so which of the two a call
+/// gets is the day's, and every assertion below holds by relation to it, never
+/// to a count or a fixed field set. `None` is the spent quota.
+fn answer_or_spent<T>(
     call: &str,
+    path: &str,
+    recorder: &Recorder,
     outcome: Result<T, Error>,
-    result_of: impl Fn(&CappedAnswer) -> Option<&T>,
-) -> (T, bool) {
+) -> Option<T> {
     match outcome {
-        Ok(answer) => (answer, false),
+        Ok(answer) => Some(answer),
         Err(err) => {
             assert_eq!(err.kind(), ErrorKind::QuotaExceeded, "{call}: {err}");
-            assert_eq!(err.status(), Some(200), "{call}: a capped answer is served with 200");
-            assert!(!err.retryable(), "{call}: a capped answer is never retried");
-            let capped = err.capped().unwrap_or_else(|| panic!("{call}: no answer in {err}"));
-            let result = result_of(capped).unwrap_or_else(|| panic!("{call}: the wrong answer"));
-            (result.clone(), true)
+            assert_eq!(err.status(), Some(429), "{call}: a spent quota is a 429");
+            assert!(!err.retryable(), "{call}: a spent quota is never retried");
+            assert_eq!(err.retry_after(), None, "{call}: a spent quota carries no Retry-After");
+            let sent = recorder.facts().iter().filter(|fact| fact.path == path).count();
+            assert_eq!(sent, 1, "{call}: a spent quota was sent {sent} times");
+            None
         }
     }
 }
 
-/// A key's lookup answers every field while its organization's allowance lasts
-/// and raises `quota_exceeded` once it is used up, carrying the basics and
-/// `cap_reached: true`; either way the answer says which, and is the answer the
-/// wire carried.
+/// A free key's lookup answers the basics on its organization's quota, every
+/// paid member absent and `cap_reached` false, and a spent quota is a `429`
+/// raised as `quota_exceeded` and sent once; either way the answer is the answer
+/// the wire carried.
 #[tokio::test]
 async fn a_keys_lookup_reaches_the_wire_and_answers_as_its_plan() {
     skip_unless!(skip_reason());
     let (client, recorder) = client_for().await;
 
     let plan = client.my_entitlement().await.expect("my_entitlement").plan;
-    let (result, capped) =
-        answer_or_capped("lookup", client.lookup(PROBE).await, |capped| capped.lookup());
+    let path = format!("/{PROBE}");
+    let outcome = client.lookup(PROBE).await;
 
     // Checked before anything is compared: an unsent key answers the keyless
     // shape, which every comparison below would accept.
     assert!(recorder.carried_key(), "the key never reached the wire");
-    let wire = recorder.json_body(&format!("/{PROBE}")).expect("the answer was captured");
+    println!("the key is on {} ({})", plan.key, plan.tier);
+    let Some(result) = answer_or_spent("lookup", &path, &recorder, outcome) else {
+        println!("the key's quota is spent: quota_exceeded");
+        return;
+    };
+    let wire = recorder.json_body(&path).expect("the answer was captured");
     let held = serde_json::to_value(&result.answer).expect("re-encoding");
     assert_same_answer("with the key", &wire, &held);
-    println!("the key is on {} ({}), capped {capped}", plan.key, plan.tier);
-    assert_eq!(result.cap_reached, Some(capped), "cap_reached says whether the call raised");
-    assert_eq!(result.is_vpn.is_some(), !capped, "is_vpn is served with the full answers alone");
-    assert_eq!(result.bot.is_some(), !capped, "so is the detail behind each flag");
+    assert_eq!(result.cap_reached, Some(false), "a served answer says it is not capped");
+    if plan.key == "free" {
+        assert_no_paid_member("a free key's answer", &wire);
+    }
 }
 
 #[tokio::test]
 async fn a_keys_as_and_domain_lookups_keep_their_shape() {
     skip_unless!(skip_reason());
     let (client, recorder) = client_for().await;
+    let asn_path = format!("/asn/{PROBE_ASN}");
+    let domain_path = format!("/domain/{PROBE_DOMAIN}");
 
-    let (asn, asn_capped) =
-        answer_or_capped("lookup_asn", client.lookup_asn(PROBE_ASN).await, |c| c.asn());
-    let (domain, domain_capped) =
-        answer_or_capped("lookup_domain", client.lookup_domain(PROBE_DOMAIN).await, |capped| {
-            capped.domain()
-        });
+    let asn = client.lookup_asn(PROBE_ASN).await;
+    let domain = client.lookup_domain(PROBE_DOMAIN).await;
 
     assert!(recorder.carried_key(), "the key never reached the wire");
-    assert_eq!(asn.cap_reached, Some(asn_capped), "the AS says whether the call raised");
-    assert_eq!(domain.cap_reached, Some(domain_capped), "the domain says whether it raised");
-    let wire = recorder.json_body(&format!("/asn/{PROBE_ASN}")).expect("the AS was captured");
-    let held = serde_json::to_value(&asn).expect("re-encoding");
-    assert_same_answer("the AS, with the key", &wire, &held);
-    let wire = recorder.json_body(&format!("/domain/{PROBE_DOMAIN}")).expect("captured");
-    let held = serde_json::to_value(&domain).expect("re-encoding");
-    assert_same_answer("the domain, with the key", &wire, &held);
+    if let Some(asn) = answer_or_spent("lookup_asn", &asn_path, &recorder, asn) {
+        assert_eq!(asn.cap_reached, Some(false), "a served AS says it is not capped");
+        let wire = recorder.json_body(&asn_path).expect("the AS was captured");
+        let held = serde_json::to_value(&asn).expect("re-encoding");
+        assert_same_answer("the AS, with the key", &wire, &held);
+    }
+    if let Some(domain) = answer_or_spent("lookup_domain", &domain_path, &recorder, domain) {
+        assert_eq!(domain.cap_reached, Some(false), "a served domain says it is not capped");
+        let wire = recorder.json_body(&domain_path).expect("captured");
+        let held = serde_json::to_value(&domain).expect("re-encoding");
+        assert_same_answer("the domain, with the key", &wire, &held);
+    }
 }
 
 #[tokio::test]
@@ -219,8 +283,8 @@ async fn a_keys_batch_follows_its_plan() {
             }
             ("free", Ok(_)) => panic!("{ip}: a free-plan key's batch of two was answered"),
             (_, Ok(_)) => {}
-            // A paid key past its quota or overage cap is answered the basics.
-            (_, Err(err)) => assert!(err.capped().is_some(), "{ip} failed: {err}"),
+            // A paid key past its quota or overage cap is refused a 429.
+            (_, Err(err)) => assert_eq!(err.kind(), ErrorKind::QuotaExceeded, "{ip} failed: {err}"),
         }
     }
 }

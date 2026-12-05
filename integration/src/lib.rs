@@ -87,7 +87,8 @@ pub async fn client_for() -> (Client, Arc<Recorder>) {
 /// A client with no key, pointed at a recorder in front of `origin`.
 pub async fn keyless_client_for(origin: &str) -> (Client, Arc<Recorder>) {
     let recorder = Recorder::start(origin, None).await;
-    let client = Client::builder().base_url(&recorder.base_url).build().expect("building");
+    let client =
+        Client::builder().base_url(&recorder.base_url).retries(0).build().expect("building");
     (client, recorder)
 }
 
