@@ -32,6 +32,7 @@ pub struct Corpus {
     pub middleware: Middleware,
     #[serde(rename = "crawlerAgents")]
     pub crawler_agents: CrawlerAgents,
+    pub vocabulary: Vocabulary,
 }
 
 impl Corpus {
@@ -41,6 +42,26 @@ impl Corpus {
             .find(|c| c.name == name)
             .unwrap_or_else(|| panic!("the corpus has no batch case named {name:?}"))
     }
+}
+
+/// A closed vocabulary in an answer is the API's to extend: each case serves an
+/// answer carrying a value no published list holds, and the call must hand it
+/// back as served. `call` names the call that reads it (`myEntitlement`,
+/// `listDatabases`, `listDownloads`) and each `expect` key is a path through the
+/// answer's wire names, a number indexing a list.
+#[derive(Deserialize)]
+pub struct Vocabulary {
+    pub why: String,
+    pub cases: Vec<VocabularyCase>,
+}
+
+#[derive(Deserialize)]
+pub struct VocabularyCase {
+    pub name: String,
+    pub why: String,
+    pub call: String,
+    pub answer: Value,
+    pub expect: serde_json::Map<String, Value>,
 }
 
 /// The crawler terms an `allow_bots` middleware matches an agent against, and

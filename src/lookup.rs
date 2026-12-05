@@ -100,6 +100,10 @@ impl Lookup {
         self.is_mobproxy.unwrap_or(false)
     }
 
+    pub fn is_ispproxy_or_false(&self) -> bool {
+        self.is_ispproxy.unwrap_or(false)
+    }
+
     pub fn is_pubproxy_or_false(&self) -> bool {
         self.is_pubproxy.unwrap_or(false)
     }

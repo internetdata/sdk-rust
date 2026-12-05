@@ -997,6 +997,7 @@ paths:
                     is_resproxy: false
                     is_dcproxy: false
                     is_mobproxy: false
+                    is_ispproxy: false
                     is_pubproxy: false
                     is_hosting: true
                     is_cdn: false
@@ -1040,6 +1041,7 @@ paths:
                     resproxy: {}
                     dcproxy: {}
                     mobproxy: {}
+                    ispproxy: {}
                     pubproxy: {}
                     hosting:
                       provider: m247
@@ -1113,6 +1115,7 @@ paths:
                     is_resproxy: false
                     is_dcproxy: false
                     is_mobproxy: false
+                    is_ispproxy: false
                     is_pubproxy: false
                     is_hosting: true
                     is_cdn: true
@@ -1152,6 +1155,7 @@ paths:
                     resproxy: {}
                     dcproxy: {}
                     mobproxy: {}
+                    ispproxy: {}
                     pubproxy: {}
                     hosting:
                       provider: ''
@@ -1281,6 +1285,7 @@ paths:
                     is_resproxy: false
                     is_dcproxy: false
                     is_mobproxy: false
+                    is_ispproxy: false
                     is_pubproxy: false
                     is_hosting: true
                     is_cdn: false
@@ -1320,6 +1325,7 @@ paths:
                     resproxy: {}
                     dcproxy: {}
                     mobproxy: {}
+                    ispproxy: {}
                     pubproxy: {}
                     hosting:
                       provider: google
@@ -1409,6 +1415,7 @@ paths:
                     is_resproxy: false
                     is_dcproxy: false
                     is_mobproxy: false
+                    is_ispproxy: false
                     is_pubproxy: false
                     is_hosting: false
                     is_cdn: false
@@ -1448,6 +1455,7 @@ paths:
                     resproxy: {}
                     dcproxy: {}
                     mobproxy: {}
+                    ispproxy: {}
                     pubproxy: {}
                     hosting: {}
                     cdn: {}
@@ -2325,6 +2333,7 @@ paths:
                         is_resproxy: false
                         is_dcproxy: false
                         is_mobproxy: false
+                        is_ispproxy: false
                         is_pubproxy: false
                         is_hosting: true
                         is_cdn: false
@@ -2368,6 +2377,7 @@ paths:
                         resproxy: {}
                         dcproxy: {}
                         mobproxy: {}
+                        ispproxy: {}
                         pubproxy: {}
                         hosting:
                           provider: m247
@@ -3663,6 +3673,11 @@ components:
         is_mobproxy:
           type: boolean
           description: In Mobile Proxy IP's 90-day window. On a paid plan.
+        is_ispproxy:
+          type: boolean
+          description: >-
+            In ISP Proxy IP's 90-day window: a proxy server in a datacenter, on address space an
+            internet service provider registers or announces. On a paid plan.
         is_pubproxy:
           type: boolean
           description: >-
@@ -3728,6 +3743,10 @@ components:
           allOf:
             - $ref: '#/components/schemas/ProxyDetail'
           description: '`{}` when `is_mobproxy` is false. On a paid plan.'
+        ispproxy:
+          allOf:
+            - $ref: '#/components/schemas/IspproxyDetail'
+          description: '`{}` when `is_ispproxy` is false. On a paid plan.'
         pubproxy:
           allOf:
             - $ref: '#/components/schemas/PubproxyDetail'
@@ -3868,6 +3887,36 @@ components:
         providers_num:
           type: integer
           description: How many pools it was seen in.
+    IspproxyDetail:
+      type: object
+      description: |
+        ISP Proxy IP's detail: a proxy server in a datacenter, on address space an internet
+        service provider registers or announces, listed at least once in the last 90 days.
+      properties:
+        provider:
+          type: string
+          description: The proxy network's ID in its catalog, empty where unattributed.
+        provider_name:
+          type: string
+          description: The name the catalog gives it.
+        first_seen:
+          type: string
+          format: date
+          description: The first day the address was listed as an ISP proxy, kept while it stays listed.
+        last_seen:
+          type: string
+          format: date
+          description: The last day it was listed, earlier than the newest day once it is no longer listed.
+        confidence:
+          type: string
+          enum:
+            - high
+            - medium
+            - low
+          description: |
+            How strongly the address is known to be an ISP proxy: `high` where a proxy service is
+            known to sell or run it, `medium` where it runs as a proxy server whose seller isn't
+            known, `low` where it shares a leased block with such addresses.
     PubproxyDetail:
       type: object
       properties:

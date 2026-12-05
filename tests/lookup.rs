@@ -7,7 +7,9 @@ mod support;
 
 use std::time::{Duration, Instant};
 
-use internetdata::{BatchOptions, Client, Error, ErrorKind, LookupOptions};
+use internetdata::{
+    BatchOptions, Client, Error, ErrorKind, IspproxyConfidence, IspproxyDetail, LookupOptions,
+};
 use support::{KEY, Route, Stub, answer, answer_value};
 
 /// An origin that holds every request this long before answering, so only a
@@ -285,6 +287,89 @@ async fn or_false_readers_coalesce_an_absent_flag() {
     assert!(!result.is_cdn_or_false(), "a present false flag reads as false");
     assert!(!result.is_dcproxy_or_false(), "an absent flag reads as false");
     assert_eq!(result.is_dcproxy, None, "the reader must not populate what it reads");
+    assert!(!result.is_ispproxy_or_false(), "an absent flag reads as false");
+    assert_eq!(result.is_ispproxy, None, "the reader must not populate what it reads");
+}
+
+/// A paid answer's `is_ispproxy` and `ispproxy` say an address is an ISP proxy
+/// and whose, with the days and a confidence but no counts; a free key's answer
+/// carries neither, and a confidence this release was not built with comes
+/// back as served.
+#[tokio::test]
+async fn an_isp_proxys_answer_says_so_and_whose_it_is() {
+    let isp = |confidence: &str| {
+        serde_json::json!({
+            "provider": "example_isp_proxies",
+            "provider_name": "Example ISP Proxies",
+            "first_seen": "2026-11-20",
+            "last_seen": "2026-12-03",
+            "confidence": confidence,
+        })
+    };
+    let paid = |ip: &str, confidence: &str| {
+        let mut body = answer_value(ip);
+        body["is_ispproxy"] = serde_json::json!(true);
+        body["ispproxy"] = isp(confidence);
+        (format!("/{ip}"), Route::ok(body.to_string()))
+    };
+    let mut flagless = answer_value("45.83.91.4");
+    flagless["is_ispproxy"] = serde_json::json!(false);
+    flagless["ispproxy"] = serde_json::json!({});
+    let stub = Stub::start([
+        paid("45.83.91.1", "medium"),
+        paid("45.83.91.2", "certain"),
+        ("/45.83.91.3".to_owned(), Route::ok(answer_value("45.83.91.3").to_string())),
+        ("/45.83.91.4".to_owned(), Route::ok(flagless.to_string())),
+    ])
+    .await;
+    let client = stub.client().retries(0).build().expect("build");
+
+    let result = client.lookup("45.83.91.1").await.expect("lookup");
+    assert_eq!(result.is_ispproxy, Some(true), "is_ispproxy reads straight off the result");
+    assert!(result.is_ispproxy_or_false());
+    let detail = result.ispproxy.as_deref().expect("a paid answer's ispproxy");
+    assert_eq!(detail.provider.as_deref(), Some("example_isp_proxies"));
+    assert_eq!(detail.provider_name.as_deref(), Some("Example ISP Proxies"));
+    assert_eq!(detail.first_seen.as_deref(), Some("2026-11-20"));
+    assert_eq!(detail.last_seen.as_deref(), Some("2026-12-03"));
+    assert_eq!(detail.confidence, Some(IspproxyConfidence::Medium));
+    assert_eq!(detail.confidence.as_ref().map(ToString::to_string).as_deref(), Some("medium"));
+
+    let result = client.lookup("45.83.91.2").await.expect("an unknown confidence reads");
+    let confidence = result.ispproxy.as_deref().and_then(|d| d.confidence.clone());
+    assert_eq!(confidence, Some(IspproxyConfidence::Other("certain".to_owned())));
+
+    let free = client.lookup("45.83.91.3").await.expect("a free key's answer");
+    assert_eq!(free.is_ispproxy, None, "absent on a free answer");
+    assert!(free.ispproxy.is_none(), "absent on a free answer");
+
+    let no = client.lookup("45.83.91.4").await.expect("a paid answer, not an ISP proxy");
+    assert_eq!(no.is_ispproxy, Some(false));
+    assert_eq!(no.ispproxy.as_deref(), Some(&IspproxyDetail::default()), "served as `{{}}`");
+}
+
+/// A wrong TYPE in an ISP proxy's detail fails the call as a retried server
+/// error, the way every other member's does.
+#[tokio::test]
+async fn an_isp_proxys_detail_of_the_wrong_type_fails_the_call() {
+    for (shape, detail) in [
+        ("a numeric provider", serde_json::json!({"provider": 1})),
+        ("a numeric confidence", serde_json::json!({"confidence": 5})),
+        ("an array confidence", serde_json::json!({"confidence": []})),
+        ("a string detail", serde_json::json!("yes")),
+    ] {
+        let mut body = answer_value("45.83.91.1");
+        body["is_ispproxy"] = serde_json::json!(true);
+        body["ispproxy"] = detail;
+        let stub = Stub::start([("/45.83.91.1".to_owned(), Route::ok(body.to_string()))]).await;
+        let client = stub.client().retries(1).no_cache().build().expect("build");
+
+        let err = client.lookup("45.83.91.1").await.expect_err(shape);
+
+        assert_eq!(err.kind(), ErrorKind::ServerError, "{shape}: {err}");
+        assert_eq!(err.status(), Some(200), "{shape}: {err}");
+        assert_eq!(stub.count(), 2, "{shape}: an unreadable answer was not retried");
+    }
 }
 
 /// A paid answer's `is_bot` and `bot` say whose bot it is: both read off the
@@ -1469,7 +1554,9 @@ async fn a_seen_day_that_is_no_full_date_is_a_retried_server_error() {
     for member in ["vpn", "tor", "relay", "hosting", "cdn"] {
         address[member] = serde_json::json!({"last_seen": DAY});
     }
-    for member in ["resproxy", "dcproxy", "mobproxy", "bot", "ssh", "smtp", "dns_resolver"] {
+    for member in
+        ["resproxy", "dcproxy", "mobproxy", "ispproxy", "bot", "ssh", "smtp", "dns_resolver"]
+    {
         address[member] = both.clone();
     }
     address["pubproxy"] = serde_json::json!({"last_seen": DAY, "last_usable": ""});

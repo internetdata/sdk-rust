@@ -248,6 +248,50 @@ async fn a_condition_on_is_bot_blocks_a_bots_address() {
     );
 }
 
+/// A paid answer serves `is_ispproxy`, so a condition on it blocks an ISP
+/// proxy's address and lets a served false through, and on a free key's answer,
+/// which lacks it, is a plan gap rather than a false: it never matches, fails
+/// under `Fail`, and warns once under `Warn`.
+#[tokio::test]
+async fn a_condition_on_is_ispproxy_blocks_an_isp_proxy_and_reports_the_plan_gap_on_the_basics() {
+    const ISP_IP: &str = "45.83.91.7";
+    let stub = Stub::start([
+        answer(ISP_IP, json!({ "is_ispproxy": true, "ispproxy": { "confidence": "medium" } })),
+        answer(PUBLIC_IP, json!({ "is_ispproxy": false, "ispproxy": {} })),
+        answer("45.83.91.8", json!({})),
+    ])
+    .await;
+    let (seen, warn) = warnings();
+    let core = |on: OnMissingField| {
+        let client = stub.client().retries(0).build().expect("build");
+        Core::new(
+            Options::new()
+                .client(client)
+                .block_condition(vec![Condition::from([("is_ispproxy", true)])])
+                .on_missing_field(on)
+                .on_warn(warn.clone()),
+        )
+        .expect("core")
+    };
+
+    let strict = core(OnMissingField::Fail);
+    assert!(
+        Req::from(ISP_IP).evaluate(&strict).await.expect("evaluate").blocked,
+        "an ISP proxy's address must be blocked"
+    );
+    assert!(
+        !Req::from(PUBLIC_IP).evaluate(&strict).await.expect("evaluate").blocked,
+        "a served false must pass"
+    );
+    let err = Req::from("45.83.91.8").evaluate(&strict).await.expect_err("a plan gap");
+    assert!(err.to_string().contains("is_ispproxy"), "{err}");
+
+    let lenient = core(OnMissingField::Warn);
+    let found = Req::from("45.83.91.8").evaluate(&lenient).await.expect("evaluate");
+    assert!(!found.blocked, "a flag the plan lacks never matches");
+    assert_eq!(seen.lock().unwrap().len(), 1, "warned once");
+}
+
 // The eight flags a paid plan or a free key's full answers serve and the basics
 // do not: held at their public `bool` until the next major, which reads an
 // absent one false.

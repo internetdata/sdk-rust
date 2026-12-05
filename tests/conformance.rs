@@ -10,8 +10,8 @@ use std::collections::BTreeSet;
 use std::time::Duration;
 
 use internetdata::{
-    BatchOptions, Client, Database, DatabaseFormat, Error, LicenseType, LookupResponse, Outcome,
-    Standing, is_bogon,
+    BatchOptions, Client, Database, DatabaseFormat, Error, IspproxyConfidence, LicenseType,
+    LookupResponse, Outcome, Standing, is_bogon,
 };
 use serde_json::{Value, json};
 use support::corpus::{self, Corpus, ErrorCase};
@@ -541,6 +541,59 @@ fn the_outcome_readers_agree_with_the_wire() {
         Outcome::Unavailable,
         Outcome::Other("throttled".to_owned()),
     ]);
+}
+
+/// An ISP proxy's `confidence` is not in the corpus's lists, but its readers
+/// can drift from the wire the same way.
+#[test]
+fn the_isp_proxy_confidence_readers_agree_with_the_wire() {
+    assert_readers_match_the_wire(&[
+        IspproxyConfidence::High,
+        IspproxyConfidence::Medium,
+        IspproxyConfidence::Low,
+        IspproxyConfidence::Other("certain".to_owned()),
+    ]);
+}
+
+/// A value the API adds to a closed vocabulary in an answer (a tier, a
+/// standing, a license type, a format, an outcome) is handed back as served and
+/// never fails the call. Each case serves its answer, and each `expect` path is
+/// read through the wire names of the typed result, re-encoded.
+#[tokio::test]
+async fn a_value_the_api_adds_to_a_vocabulary_is_handed_back_as_served() {
+    let vocabulary = corpus::load().vocabulary;
+    assert!(!vocabulary.cases.is_empty(), "the corpus has no vocabulary cases");
+    let paths = |call: &str| match call {
+        "myEntitlement" => "/api/v1/entitlement",
+        "listDatabases" => LIST,
+        "listDownloads" => "/api/v2/database/downloads",
+        other => panic!("no call for the corpus's {other:?}"),
+    };
+
+    for case in &vocabulary.cases {
+        let stub =
+            Stub::start([(paths(&case.call).to_owned(), Route::ok(case.answer.to_string()))]).await;
+        let client = stub.client().retries(0).build().expect("build");
+        let database = client.database();
+
+        let name = &case.name;
+        let tree = match case.call.as_str() {
+            "myEntitlement" => json!(client.my_entitlement().await.expect(name)),
+            "listDatabases" => json!({ "databases": database.list().await.expect(name) }),
+            _ => json!({ "downloads": database.downloads(None).await.expect(name) }),
+        };
+        for (path, want) in &case.expect {
+            let mut node = Some(&tree);
+            for step in path.split('.') {
+                node = match (node, step.parse::<usize>()) {
+                    (Some(Value::Array(list)), Ok(index)) => list.get(index),
+                    (Some(Value::Object(members)), _) => members.get(step),
+                    _ => None,
+                };
+            }
+            assert_eq!(node, Some(want), "{name}: {path}\n{}", vocabulary.why);
+        }
+    }
 }
 
 /// A version's built formats and a checksum's both `$ref` one named schema, so

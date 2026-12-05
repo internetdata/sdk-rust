@@ -119,11 +119,13 @@ use generated::models;
 // names the module path.
 pub use models::database::LicenseType;
 pub use models::download::Outcome;
+pub use models::ispproxy_detail::Confidence as IspproxyConfidence;
 pub use models::user_agent_verdict::Verdict;
 pub use models::{
     AbuseContact, Asn, BitTorrentDetail, BotDetail, CarrierDetail, ClassDetail, Company,
-    DnsResolverDetail, HostedDomains, Location, LookupResponse, ProxyDetail, PubproxyDetail,
-    ReverseIp, Rwhois, SatelliteDetail, SmtpDetail, SshDetail, UserAgentVerdict, WebDetail, Whois,
+    DnsResolverDetail, HostedDomains, IspproxyDetail, Location, LookupResponse, ProxyDetail,
+    PubproxyDetail, ReverseIp, Rwhois, SatelliteDetail, SmtpDetail, SshDetail, UserAgentVerdict,
+    WebDetail, Whois,
 };
 pub use models::{AsnHostedDomains, AsnLookupResponse, AsnPrefix, ReverseAsn};
 pub use models::{

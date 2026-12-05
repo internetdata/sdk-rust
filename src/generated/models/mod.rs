@@ -84,6 +84,8 @@ pub mod download_list;
 pub use self::download_list::DownloadList;
 pub mod hosted_domains;
 pub use self::hosted_domains::HostedDomains;
+pub mod ispproxy_detail;
+pub use self::ispproxy_detail::IspproxyDetail;
 pub mod location;
 pub use self::location::Location;
 pub mod lookup_response;

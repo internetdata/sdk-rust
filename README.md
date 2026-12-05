@@ -36,7 +36,7 @@ println!("{}", result.is_anycast);          // false
 
 ### Every field
 
-The Data plan answers every field: `is_vpn`, `is_hosting`, `is_cdn`, the four proxy flags, `is_bot` and the carrier, satellite and service flags (`is_carrier`, `is_satellite`, `is_ssh`, `is_smtp`, `is_web`, `is_dns_resolver`, `is_bittorrent`) as well, the detail behind each flag, the city-level location, the network's `type` in `asn`, `whois` and `rwhois`, and `user_agent` when you send one ([below](#is-that-crawler-real)). A free key's answer leaves each of them out:
+The Data plan answers every field: `is_vpn`, `is_hosting`, `is_cdn`, the five proxy flags, `is_bot` and the carrier, satellite and service flags (`is_carrier`, `is_satellite`, `is_ssh`, `is_smtp`, `is_web`, `is_dns_resolver`, `is_bittorrent`) as well, the detail behind each flag, the city-level location, the network's `type` in `asn`, `whois` and `rwhois`, and `user_agent` when you send one ([below](#is-that-crawler-real)). A free key's answer leaves each of them out:
 
 ```rust
 let result = client.lookup("146.70.116.130").await?;
@@ -50,6 +50,8 @@ if let Some(bot) = result.bot.as_deref() {
     println!("{:?}", bot.agents);           // Some(["Googlebot"]) for a crawler's address, on the Data plan
 }
 ```
+
+`is_ispproxy` and `ispproxy` are on the Data plan too: an ISP proxy, a proxy server in a datacenter on address space an internet service provider registers or announces, so you can treat it apart from a datacenter proxy. `ispproxy` names the `provider` and the days it was first and last seen, and says how sure we are in `confidence`.
 
 Every setting has a default, and `Client::builder()` is where you change one:
 
@@ -258,7 +260,7 @@ for database in client.database().list().await? {
 
 `standing` is `Licensed` for a live grant, `Expired` for one whose term has ended, and `Unlicensed` for a database published but never bought, so you can see what else exists without asking us. `license_type` says what your license lets you do with the data, and is `None` when there is no license.
 
-`Standing`, `LicenseType`, `DatabaseFormat` and a download's `Outcome` are `#[non_exhaustive]`: a value we add after your release comes back as `Other`, carrying it as we sent it, rather than failing the call, so give a `match` on one a `_` arm. `as_str()` and `{}` print the value as the API spells it.
+`Standing`, `LicenseType`, `DatabaseFormat`, a download's `Outcome` and an ISP proxy's `IspproxyConfidence` are `#[non_exhaustive]`: a value we add after your release comes back as `Other`, carrying it as we sent it, rather than failing the call, so give a `match` on one a `_` arm. `as_str()` and `{}` print the value as the API spells it.
 
 ### What is inside a database
 
@@ -406,7 +408,7 @@ let result = runtime.block_on(client.lookup("146.70.116.130"))?;
 
 ### Absent is not false
 
-The basics leave out `is_vpn`, `is_hosting`, `is_cdn`, the four proxy flags, `is_bot` and the carrier, satellite and service flags, the detail behind every flag but Tor's and relay's, `company`, `abuse`, `user_agent`, and the paid members of the shared objects, `location.city` and `asn.type` among them. Every answer carries `cap_reached`, which is always `false` and stays for the clients that read it. Every member an answer can leave out is an `Option`, because your key decides which of them the API sends: the eight flags `is_bot`, `is_carrier`, `is_satellite`, `is_ssh`, `is_smtp`, `is_web`, `is_dns_resolver` and `is_bittorrent`, `asn.type`, `company` and `abuse` included. `None` means "not in this answer", which is not the same answer as `Some(false)`, which means "checked, and no". A member the answer does serve is read as served, and a `company` or `abuse` that is `null` or missing its own `name` and `domain`, or `email`, fails the call.
+The basics leave out `is_vpn`, `is_hosting`, `is_cdn`, the five proxy flags, `is_bot` and the carrier, satellite and service flags, the detail behind every flag but Tor's and relay's, `company`, `abuse`, `user_agent`, and the paid members of the shared objects, `location.city` and `asn.type` among them. Every answer carries `cap_reached`, which is always `false` and stays for the clients that read it. Every member an answer can leave out is an `Option`, because your key decides which of them the API sends: the eight flags `is_bot`, `is_carrier`, `is_satellite`, `is_ssh`, `is_smtp`, `is_web`, `is_dns_resolver` and `is_bittorrent`, `asn.type`, `company` and `abuse` included. `None` means "not in this answer", which is not the same answer as `Some(false)`, which means "checked, and no". A member the answer does serve is read as served, and a `company` or `abuse` that is `null` or missing its own `name` and `domain`, or `email`, fails the call.
 
 ```rust
 result.is_hosting.unwrap_or(false);   // when you only want the flag
