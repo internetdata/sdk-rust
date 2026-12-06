@@ -13,7 +13,7 @@ info:
     email: support@internetdata.io
     url: https://internetdata.io
   termsOfService: https://internetdata.io/terms
-  version: 2026.12.04
+  version: 2026.12.06
 servers:
   - url: https://internetdata.io
 tags:
@@ -90,6 +90,8 @@ paths:
           $ref: '#/components/responses/V2Unauthorized'
         '403':
           $ref: '#/components/responses/V2IpNotAllowed'
+        '503':
+          $ref: '#/components/responses/V2KeyCheckUnavailable'
   /api/v2/database/download:
     get:
       tags:
@@ -262,6 +264,8 @@ paths:
           $ref: '#/components/responses/V2Unauthorized'
         '403':
           $ref: '#/components/responses/V2IpNotAllowed'
+        '503':
+          $ref: '#/components/responses/V2KeyCheckUnavailable'
   /api/v1/database/download:
     get:
       tags:
@@ -3681,8 +3685,8 @@ components:
         is_pubproxy:
           type: boolean
           description: >-
-            In Public Proxy IP: a public proxy listens here, or its traffic left from here. On a
-            paid plan.
+            In Public Proxy IP's 90-day window: a public proxy listens here, or its traffic left
+            from here. On a paid plan.
         is_hosting:
           type: boolean
           description: 'In Hosting IP: a hosting or cloud network. On a paid plan.'
@@ -5341,8 +5345,19 @@ components:
             $ref: '#/components/schemas/Error'
     V2NotAvailable:
       description: |
-        The current build has not been published yet.
-        `rc`: `NOT_AVAILABLE`.
+        The current build has not been published yet (`NOT_AVAILABLE`); or
+        your key could not be checked just now (`UNAVAILABLE`), which says
+        nothing about the key, so try again shortly.
+        `rc`: `NOT_AVAILABLE`, `UNAVAILABLE`.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    V2KeyCheckUnavailable:
+      description: |
+        Your key could not be checked just now, which says nothing about the
+        key, so try again shortly.
+        `rc`: `UNAVAILABLE`.
       content:
         application/json:
           schema:
