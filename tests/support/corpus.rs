@@ -509,6 +509,8 @@ where
 #[derive(Deserialize)]
 pub struct Middleware {
     pub capped: CappedCase,
+    #[serde(rename = "quotaSpent")]
+    pub quota_spent: QuotaSpentCase,
     pub conditions: Vec<ConditionCase>,
     #[serde(rename = "invalidConditions")]
     pub invalid_conditions: Vec<InvalidConditionCase>,
@@ -520,6 +522,34 @@ pub struct CappedCase {
     pub why: String,
     pub body: Value,
     pub expect: CappedExpect,
+}
+
+/// A key past its quota, refused with a `429` that carries no `Retry-After` and
+/// no answer, which a middleware treats as it does a capped one.
+#[derive(Deserialize)]
+pub struct QuotaSpentCase {
+    pub why: String,
+    pub status: u16,
+    pub headers: HashMap<String, String>,
+    pub body: Value,
+    pub condition: Value,
+    pub expect: QuotaSpentExpect,
+}
+
+#[derive(Deserialize)]
+pub struct QuotaSpentExpect {
+    #[serde(rename = "failOpen")]
+    pub fail_open: QuotaSpentOutcome,
+    #[serde(rename = "failClosed")]
+    pub fail_closed: QuotaSpentOutcome,
+    pub log: CappedLog,
+}
+
+#[derive(Deserialize)]
+pub struct QuotaSpentOutcome {
+    pub passes: bool,
+    #[serde(default)]
+    pub attached: Option<bool>,
 }
 
 #[derive(Deserialize)]

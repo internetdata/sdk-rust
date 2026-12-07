@@ -565,6 +565,100 @@ async fn a_capped_lookup_fails_open_with_nothing_attached_and_logs_once() {
     }
 }
 
+/// A spent quota is a `429` with no `Retry-After` and no answer: the same failed
+/// lookup as a capped one, so it fails open and `fail_closed` refuses it, and it
+/// is logged as an error naming `quota_exceeded` once however many requests it
+/// refuses, on the one limit a capped answer shares. A failure that is not a
+/// spent quota writes no such line.
+#[tokio::test]
+async fn a_spent_quota_is_a_failed_lookup_logged_once_a_minute() {
+    let case = corpus::load().middleware.quota_spent;
+    assert_eq!(case.status, 429, "{}", case.why);
+    assert!(case.headers.is_empty(), "a spent quota carries no Retry-After");
+    assert_eq!(case.expect.log.level, "error");
+    assert_eq!(case.expect.log.at_most_per_seconds, 60);
+    let condition = || from_json(&case.condition).expect("a readable condition");
+    let spent = || {
+        let mut route = Route::json(case.status, case.body.to_string());
+        for (name, value) in &case.headers {
+            route = route.header(name, value);
+        }
+        route
+    };
+
+    for (fail_closed, outcome) in
+        [(false, &case.expect.fail_open), (true, &case.expect.fail_closed)]
+    {
+        let stub = Stub::start([(format!("/{PUBLIC_IP}"), spent())]).await;
+        let (errors, on_error) = warnings();
+        let (warned, on_warn) = warnings();
+        let core = serving(
+            &stub,
+            Options::new()
+                .block_condition(condition())
+                .fail_closed(fail_closed)
+                .on_error(on_error)
+                .on_warn(on_warn),
+        )
+        .await;
+
+        for request in 0..3 {
+            let found = Req::from(PUBLIC_IP).evaluate(&core).await.expect("evaluate");
+
+            assert_eq!(!found.blocked, outcome.passes, "fail_closed {fail_closed}, {request}");
+            assert!(found.result.is_none(), "nothing is attached to a spent quota");
+            if let Some(attached) = outcome.attached {
+                assert_eq!(attached, found.result.is_some(), "attached, as the corpus says");
+            }
+            let error = found.error.expect("a spent quota is a failed lookup");
+            assert_eq!(error.kind(), ErrorKind::QuotaExceeded);
+            assert_eq!(error.status(), Some(429));
+            assert!(error.capped().is_none(), "a spent quota has no answer to carry");
+            assert!(error.retry_after().is_none());
+        }
+        assert_eq!(stub.count(), 3, "a spent quota is never retried");
+        let errors = errors.lock().unwrap();
+        assert_eq!(errors.len(), 1, "once a minute, not once a request: {errors:?}");
+        assert!(errors[0].contains(&case.expect.log.names), "naming quota_exceeded: {}", errors[0]);
+        assert!(
+            errors[0].contains(case.body["error"].as_str().expect("the API's message")),
+            "saying what the API said: {}",
+            errors[0]
+        );
+        assert!(warned.lock().unwrap().is_empty(), "no condition was evaluated: {warned:?}");
+    }
+
+    // A capped answer and a spent quota are one limit: one line a minute between them.
+    let capped = json!({ "is_vpn": true, "cap_reached": true });
+    let stub =
+        Stub::start([answer("45.83.91.2", capped), (format!("/{PUBLIC_IP}"), spent())]).await;
+    let (errors, on_error) = warnings();
+    let core = serving(&stub, Options::new().block_condition(condition()).on_error(on_error)).await;
+    for ip in ["45.83.91.2", PUBLIC_IP, "45.83.91.2", PUBLIC_IP] {
+        Req::from(ip).evaluate(&core).await.expect("evaluate");
+    }
+    assert_eq!(errors.lock().unwrap().len(), 1, "the capped and the spent share a minute");
+
+    // Not a spent quota: a rate limit (a 429 with Retry-After), an outage and an
+    // unreadable answer each fail the lookup open, and none writes the line.
+    for (what, route) in [
+        ("a rate limit", Route::json(429, case.body.to_string()).header("Retry-After", "1")),
+        ("a server error", Route::json(500, r#"{"error":"down"}"#)),
+        ("an unavailable API", Route::json(503, r#"{"error":"down"}"#)),
+        ("an unreadable answer", Route::ok("not json")),
+    ] {
+        let stub = Stub::start([(format!("/{PUBLIC_IP}"), route)]).await;
+        let (errors, on_error) = warnings();
+        let core =
+            serving(&stub, Options::new().block_condition(condition()).on_error(on_error)).await;
+        let found = Req::from(PUBLIC_IP).evaluate(&core).await.expect("evaluate");
+        let error = found.error.unwrap_or_else(|| panic!("{what} failed the lookup"));
+        assert_ne!(error.kind(), ErrorKind::QuotaExceeded, "{what}: {error}");
+        assert!(!found.blocked, "{what} fails open");
+        assert!(errors.lock().unwrap().is_empty(), "{what} writes no quota line");
+    }
+}
+
 /// A request path cannot wait out a stalled lookup. The client the core builds
 /// has to carry the middleware's timeout, not the SDK's 30 second default.
 #[tokio::test]

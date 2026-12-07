@@ -1,10 +1,10 @@
 // What an integration test cannot reach: how long, and how many, addresses
-// remember their crawler agents, and how often a capped lookup is logged. Waiting
+// remember their crawler agents, and how often a `quota_exceeded` is logged. Waiting
 // out the hour, or the minute, is not a test.
 
 use std::time::{Duration, Instant};
 
-use super::{AGENTS_ADDRESSES, AGENTS_TTL, Agents, CAPPED_LOG_GAP, Throttle};
+use super::{AGENTS_ADDRESSES, AGENTS_TTL, Agents, QUOTA_LOG_GAP, Throttle};
 
 #[test]
 fn an_address_is_remembered_for_an_hour_from_its_first_agent() {
@@ -17,10 +17,10 @@ fn an_address_is_remembered_for_an_hour_from_its_first_agent() {
 }
 
 #[test]
-fn a_capped_lookup_is_logged_once_a_minute() {
-    assert_eq!(CAPPED_LOG_GAP, Duration::from_secs(60));
+fn a_quota_exceeded_is_logged_once_a_minute() {
+    assert_eq!(QUOTA_LOG_GAP, Duration::from_secs(60));
     let start = Instant::now();
-    let mut throttle = Throttle::new(CAPPED_LOG_GAP);
+    let mut throttle = Throttle::new(QUOTA_LOG_GAP);
 
     assert!(throttle.due(start), "the first is said at once");
     assert!(!throttle.due(start), "and not again in the same instant");

@@ -25,7 +25,7 @@ use serde_json::Value as Json;
 pub use condition::{Bound, Condition, ConditionError, Conditions, Value, from_json};
 pub use selectors::{IpSelector, RequestView, framework_ip, header, xff};
 
-use crate::{Client, Error, LookupOptions, Verdict, is_bogon};
+use crate::{Client, Error, ErrorKind, LookupOptions, Verdict, is_bogon};
 
 /// Defaults set for a request path rather than for a script: failing open
 /// quickly beats holding a visitor while we try again.
@@ -36,9 +36,9 @@ pub const DEFAULT_RETRIES: u32 = 0;
 /// remembered, which is an hour from its first.
 pub const MAX_AGENTS_PER_ADDRESS: usize = 4;
 
-/// How long a capped lookup's error stays unsaid after it is said: once a
-/// minute per middleware, however many requests fail open.
-const CAPPED_LOG_GAP: Duration = Duration::from_secs(60);
+/// How long a `quota_exceeded` stays unsaid after it is said: once a minute per
+/// middleware, however many requests fail open.
+const QUOTA_LOG_GAP: Duration = Duration::from_secs(60);
 
 /// How long an address's crawler agents are remembered: the client's default
 /// cache TTL.
@@ -63,8 +63,8 @@ pub enum OnMissingField {
     Ignore,
 }
 
-/// Where warnings, and the error-level message of a capped lookup, go. Defaults
-/// to `eprintln!`.
+/// Where warnings, and the error-level message of a lookup that raised
+/// `quota_exceeded`, go. Defaults to `eprintln!`.
 pub type Warn = Arc<dyn Fn(&str) + Send + Sync>;
 
 /// How a middleware behaves.
@@ -120,9 +120,9 @@ pub struct Options {
 
     pub on_warn: Option<Warn>,
 
-    /// Where the error-level message goes when a lookup is capped: the key's
-    /// organization has spent its quota, so the lookup failed with
-    /// `quota_exceeded` and the request went on without an answer.
+    /// Where the error-level message goes when a lookup raises `quota_exceeded`:
+    /// the key's organization has spent its quota (the API's `429`, or an
+    /// answer that is capped), so the request went on without an answer.
     /// Said at most once a minute per middleware. Defaults to `eprintln!`.
     pub on_error: Option<Warn>,
 }
@@ -252,7 +252,7 @@ pub struct Core {
     on_warn: Option<Warn>,
     warned: Arc<Mutex<HashSet<String>>>,
     on_error: Option<Warn>,
-    capped: Arc<Mutex<Throttle>>,
+    quota: Arc<Mutex<Throttle>>,
 }
 
 impl Core {
@@ -289,7 +289,7 @@ impl Core {
             on_warn: options.on_warn,
             warned: Arc::new(Mutex::new(HashSet::new())),
             on_error: options.on_error,
-            capped: Arc::new(Mutex::new(Throttle::new(CAPPED_LOG_GAP))),
+            quota: Arc::new(Mutex::new(Throttle::new(QUOTA_LOG_GAP))),
         })
     }
 
@@ -302,10 +302,10 @@ impl Core {
     ///
     /// A failed LOOKUP is not an error here: it lands on [`Lookup::error`] and
     /// the request is let through, or refused under [`Options::fail_closed`]. A
-    /// capped lookup ([`Error::Capped`]) is a failed one: nothing is attached, and
-    /// the error is logged at most once a minute. What CAN fail is a misconfiguration - a
-    /// condition naming a member the plan does not serve, with
-    /// [`OnMissingField::Fail`].
+    /// spent quota (a `429`) and a capped lookup ([`Error::Capped`]) are failed
+    /// ones: nothing is attached, and the `quota_exceeded` is logged at most once
+    /// a minute. What CAN fail is a misconfiguration - a condition naming a
+    /// member the plan does not serve, with [`OnMissingField::Fail`].
     pub async fn evaluate(&self, view: &RequestView<'_>) -> Result<Lookup, ConditionError> {
         let ip = (self.selector)(view).unwrap_or_default().trim().to_owned();
         if ip.is_empty() {
@@ -345,8 +345,8 @@ impl Core {
         let found = match self.client.lookup_with(&ip, lookup).await {
             Ok(found) => found,
             Err(error) => {
-                if matches!(error, Error::Capped { .. }) {
-                    self.log_capped(&error);
+                if error.kind() == ErrorKind::QuotaExceeded {
+                    self.log_quota_exceeded(&error);
                 }
                 return Ok(Lookup {
                     blocked: self.fail_closed,
@@ -430,11 +430,12 @@ impl Core {
         Ok(())
     }
 
-    /// A capped lookup is the one failure that is not an outage: the site's own
-    /// quota is spent, and every request fails open until it resets. So it is
-    /// said loudly, at error level, and still only once a minute.
-    fn log_capped(&self, error: &Error) {
-        let due = match self.capped.lock() {
+    /// A lookup that raised `quota_exceeded`, a spent quota's `429` or a capped
+    /// answer, is the one failure that is not an outage: the site's own quota is
+    /// spent, and every request fails open until it resets. So it is said loudly,
+    /// at error level, and still only once a minute.
+    fn log_quota_exceeded(&self, error: &Error) {
+        let due = match self.quota.lock() {
             Ok(mut throttle) => throttle.due(Instant::now()),
             Err(_) => false,
         };
