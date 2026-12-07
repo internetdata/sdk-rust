@@ -142,6 +142,8 @@ pub struct AnswerMembers {
     pub absent: Vec<String>,
     #[serde(default, rename = "absentIn")]
     pub absent_in: HashMap<String, Vec<String>>,
+    #[serde(default, rename = "presentIn")]
+    pub present_in: HashMap<String, serde_json::Map<String, Value>>,
 }
 
 /// The error a capped answer raises.

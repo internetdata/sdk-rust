@@ -321,6 +321,13 @@ fn check_members(name: &str, wire: &Value, expect: &corpus::AnswerMembers) {
             assert!(got.is_none(), "{name}: {object}.{member} must be ABSENT, not {got:?}");
         }
     }
+    for (object, members) in &expect.present_in {
+        let held = wire.get(object).unwrap_or_else(|| panic!("{name}: {object} is absent"));
+        for (member, want) in members {
+            let got = held.get(member);
+            assert_eq!(got, Some(want), "{name}: {object}.{member} must be present and {want}");
+        }
+    }
 }
 
 /// Serializing the wire answer is what pins the names the API actually serves:
