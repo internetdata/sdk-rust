@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.2.2 are described by their release commits.
 
+## 4.3.1 - 2026-12-08
+
+### Fixes
+
+- Middleware: allow_bots sends the User-Agent of 36 more named crawlers ([`529ee45`](https://github.com/internetdata/sdk-rust/commit/529ee45cfd4352e4920455812af9d6121acbd4cb))
+
 ## 4.3.0 - 2026-12-07
 
 ### Fixes
