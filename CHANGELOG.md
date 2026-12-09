@@ -2,6 +2,13 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.2.2 are described by their release commits.
 
+## 4.3.2 - 2026-12-09
+
+### Fixes
+
+- Require serde_json 1.0.157, past three of its advisories ([`0dcca12`](https://github.com/internetdata/sdk-rust/commit/0dcca120b733ea6c2c6fa7d486b1dbacfaefe252))
+- Middleware: allow_bots sends the User-Agent of 5 more named crawlers ([`1ad4b2a`](https://github.com/internetdata/sdk-rust/commit/1ad4b2ac647aa646ad42579d90e38f91e18616d0))
+
 ## 4.3.1 - 2026-12-08
 
 ### Fixes
