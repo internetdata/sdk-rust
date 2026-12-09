@@ -15199,6 +15199,59 @@
   },
   "oauth": {
     "why": "The public OAuth accessor. Arguments use the canonical parameter names; form fields and response members are WIRE names, mapped by each SDK exactly as it maps any other response. mslm:apikey_id and mslm:apikey surface as apikey_id and apikey.",
+    "apex": {
+      "why": "Where the OAuth calls go for a base URL: the authorization server is mounted on the apex, not the API host. A leading api. label is dropped and api-<env>. read as <env>., in any case; any other base URL is used as given, a trailing slash dropped. Build the client with baseUrl, call oauth.metadata, and assert the request went to apex + /.well-known/oauth-authorization-server; authorizationUrl starts with apex + /oauth/authorize?.",
+      "cases": [
+        {
+          "baseUrl": "https://api.internetdata.io",
+          "apex": "https://internetdata.io"
+        },
+        {
+          "baseUrl": "https://api-qa.example.test",
+          "apex": "https://qa.example.test"
+        },
+        {
+          "baseUrl": "https://api-qa.example.test//",
+          "apex": "https://qa.example.test"
+        },
+        {
+          "baseUrl": "https://API.internetdata.io/",
+          "apex": "https://internetdata.io"
+        },
+        {
+          "baseUrl": "https://api.example.test:8443",
+          "apex": "https://example.test:8443"
+        },
+        {
+          "baseUrl": "http://api-dev.example.test",
+          "apex": "http://dev.example.test"
+        },
+        {
+          "baseUrl": "https://internetdata.io",
+          "apex": "https://internetdata.io"
+        },
+        {
+          "baseUrl": "https://qa.example.test",
+          "apex": "https://qa.example.test"
+        },
+        {
+          "baseUrl": "http://127.0.0.1:8080",
+          "apex": "http://127.0.0.1:8080"
+        },
+        {
+          "baseUrl": "http://api-local:8080",
+          "apex": "http://api-local:8080"
+        },
+        {
+          "baseUrl": "https://apis.example.test",
+          "apex": "https://apis.example.test"
+        },
+        {
+          "baseUrl": "https://proxy.example.test/api.internetdata.io",
+          "apex": "https://proxy.example.test/api.internetdata.io"
+        }
+      ]
+    },
     "endpoints": {
       "metadata": {
         "method": "GET",
@@ -17242,12 +17295,15 @@
       "feeder.co",
       "flipboardproxy",
       "flipboardrss",
+      "geedoproductfinder",
+      "geedoshopproductfinder",
       "github-hookshot/",
       "google-agent",
       "google-businesslinkverification",
       "google-extended",
       "google-inspectiontool",
       "google-read-aloud",
+      "google-safety",
       "google-site-verification",
       "googleother",
       "googleproducer",
@@ -17258,6 +17314,7 @@
       "jscrambler",
       "keenable-user",
       "lumar",
+      "marketgoo/",
       "masscan",
       "mediapartners-google",
       "meta-externalagent",
@@ -17301,6 +17358,7 @@
       "whatsapp",
       "yahoo ad monitoring",
       "yahoo link preview",
+      "yahoomailproxy",
       "yandex",
       "yeti/",
       "zgrab"
