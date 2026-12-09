@@ -230,6 +230,7 @@ pub struct Visibility {
 /// vectors, whose form and retry cases join the main ones' loops.
 #[derive(Deserialize)]
 pub struct Oauth {
+    pub apex: Apex,
     pub endpoints: HashMap<String, OauthEndpoint>,
     #[serde(rename = "noCredential")]
     pub no_credential: NoCredential,
@@ -240,6 +241,19 @@ pub struct Oauth {
     pub poll: Poll,
     pub deferred: Deferred,
     pub register: Register,
+}
+
+/// The OAuth host each base URL maps to.
+#[derive(Deserialize)]
+pub struct Apex {
+    pub cases: Vec<ApexCase>,
+}
+
+#[derive(Deserialize)]
+pub struct ApexCase {
+    #[serde(rename = "baseUrl")]
+    pub base_url: String,
+    pub apex: String,
 }
 
 /// `register`'s vectors, which only a runner that ships it reads.

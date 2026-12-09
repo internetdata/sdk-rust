@@ -1213,30 +1213,6 @@ fn the_default_base_url_is_the_api_host() {
     assert_eq!(internetdata::DEFAULT_BASE_URL, "https://api.internetdata.io");
 }
 
-/// The authorization server is the apex: `api.` is dropped and `api-<env>.`
-/// read as `<env>.`, and any other base URL is used as given.
-#[test]
-fn the_oauth_requests_go_to_the_apex_of_the_base_url() {
-    for (base, apex) in [
-        ("https://api.internetdata.io", "https://internetdata.io"),
-        ("https://api-staging.internetdata.io", "https://staging.internetdata.io"),
-        ("https://API-Staging.internetdata.io//", "https://staging.internetdata.io"),
-        ("http://api.example.test:8443/prefix", "http://example.test:8443/prefix"),
-        ("https://internetdata.io", "https://internetdata.io"),
-        ("https://apis.internetdata.io", "https://apis.internetdata.io"),
-        ("https://api-.internetdata.io", "https://api-.internetdata.io"),
-        ("http://127.0.0.1:8080", "http://127.0.0.1:8080"),
-        ("http://[::1]:8080", "http://[::1]:8080"),
-    ] {
-        let client = Client::builder().base_url(base).build().expect(base);
-        let url = client.oauth().authorization_url("cid", "http://127.0.0.1/cb", "c").expect(base);
-        assert!(url.starts_with(&format!("{apex}/oauth/authorize?")), "{base}: {url}");
-    }
-    let client = Client::new().expect("build");
-    let url = client.oauth().authorization_url("cid", "http://127.0.0.1/cb", "c").expect("url");
-    assert!(url.starts_with("https://internetdata.io/oauth/authorize?"), "{url}");
-}
-
 /// What leaves the client, by the host each request names: a lookup and a
 /// database call go to the API host, and an OAuth request to its apex.
 #[tokio::test]

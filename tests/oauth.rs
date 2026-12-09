@@ -537,6 +537,48 @@ async fn authorization_urls_are_built_exactly_and_send_nothing() {
     assert_eq!(stub.count(), 0, "building the URL sent a request");
 }
 
+/// The OAuth host of a base URL is its apex, and any other base URL as given, as the corpus says.
+/// The stub is a forward proxy so each base URL keeps its own host: an https one arrives as
+/// `CONNECT host:port`, which names the host and never the path.
+#[tokio::test]
+async fn the_oauth_host_is_the_base_url_apex_and_any_other_base_url_as_given() {
+    let data = corpus::load().oauth;
+    assert!(data.apex.cases.len() >= 12, "an empty section must not pass");
+    let metadata = &data.endpoints["metadata"].path;
+    for case in &data.apex.cases {
+        let (base, apex) = (&case.base_url, &case.apex);
+        let target = reqwest::Url::parse(apex).expect(apex);
+        let stub =
+            Stub::start([(format!("{apex}{metadata}"), Route::ok(EVERY_REQUIRED_MEMBER))]).await;
+        let http = reqwest::Client::builder()
+            .proxy(reqwest::Proxy::all(&stub.base_url).expect("proxy"))
+            .build()
+            .expect("http client");
+        let client =
+            Client::builder().base_url(base).retries(0).http_client(http).build().expect(base);
+
+        let answer = client.oauth().metadata().await;
+
+        let [call] = stub.requests().try_into().expect("one request");
+        if target.scheme() == "http" {
+            answer.expect(base);
+            assert_sent_to(base, &call, "GET", &format!("{apex}{metadata}"));
+        } else {
+            answer.expect_err(base);
+            let host = target.host_str().expect(apex);
+            let port = target.port_or_known_default().expect(apex);
+            assert_sent_to(base, &call, "CONNECT", &format!("{host}:{port}"));
+        }
+        let url = client.oauth().authorization_url(CLIENT_ID, "http://127.0.0.1/cb", "c");
+        let url = url.expect(base);
+        assert!(url.starts_with(&format!("{apex}/oauth/authorize?")), "{base}: {url}");
+    }
+
+    let client = Client::new().expect("build");
+    let url = client.oauth().authorization_url(CLIENT_ID, "http://127.0.0.1/cb", "c").expect("url");
+    assert!(url.starts_with("https://internetdata.io/oauth/authorize?"), "{url}");
+}
+
 /// An empty option is left out like an unset one; an empty required value is
 /// refused, since the server could only answer it with an error page.
 #[test]
