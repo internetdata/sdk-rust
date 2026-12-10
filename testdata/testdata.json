@@ -15249,6 +15249,26 @@
         {
           "baseUrl": "https://proxy.example.test/api.internetdata.io",
           "apex": "https://proxy.example.test/api.internetdata.io"
+        },
+        {
+          "baseUrl": "http://api.example.test:8443/prefix",
+          "apex": "http://example.test:8443/prefix"
+        },
+        {
+          "baseUrl": "https://api-dev-2.example.test",
+          "apex": "https://dev-2.example.test"
+        },
+        {
+          "baseUrl": "https://api-.example.test",
+          "apex": "https://api-.example.test"
+        },
+        {
+          "baseUrl": "https://myapi.example.test",
+          "apex": "https://myapi.example.test"
+        },
+        {
+          "baseUrl": "http://[::1]:8080",
+          "apex": "http://[::1]:8080"
         }
       ]
     },
@@ -17279,10 +17299,13 @@
       "claude-user",
       "claude-web",
       "cloudflare-agentreadiness",
+      "cloudflare-healthchecks",
+      "cloudflare-ssldetector",
       "cloudtrellis",
       "cohere-ai",
       "crawl",
       "cronjob.de",
+      "customerslo prober",
       "cutestat",
       "datadogsynthetics",
       "dataprovider.com",
@@ -17338,9 +17361,11 @@
       "playwire",
       "proximic",
       "pulsetic.com",
+      "rsiteauditor",
       "rssapi/",
       "sansec security monitor",
       "screaming frog",
+      "securityheaders",
       "sistrix optimizer",
       "site24x7",
       "skypeuripreview",
