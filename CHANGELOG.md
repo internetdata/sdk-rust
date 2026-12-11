@@ -2,6 +2,14 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.2.2 are described by their release commits.
 
+## 4.4.0 - 2026-12-11
+
+### Features
+
+- Read the domains an organization's IP ranges are listed under: ip_ranges.domains and a range's domain ([`93bce59`](https://github.com/internetdata/sdk-rust/commit/93bce590b8e4204ddaac18741f574aea28920966))
+- Middleware: allow_bots sends the User-Agent of 9 more named crawlers ([`6a0b2b5`](https://github.com/internetdata/sdk-rust/commit/6a0b2b5f9e9d3424aff52d3180a7959db0bdd38b))
+- Five more crawler terms, and five more OAuth host test vectors ([`06dbc00`](https://github.com/internetdata/sdk-rust/commit/06dbc008ed97220919eaeb90971bcd7251e86042))
+
 ## 4.3.2 - 2026-12-09
 
 ### Fixes
