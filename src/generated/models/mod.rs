@@ -64,6 +64,8 @@ pub mod domain_ip_range;
 pub use self::domain_ip_range::DomainIpRange;
 pub mod domain_ip_ranges;
 pub use self::domain_ip_ranges::DomainIpRanges;
+pub mod domain_ip_ranges_domain;
+pub use self::domain_ip_ranges_domain::DomainIpRangesDomain;
 pub mod domain_lookup_response;
 pub use self::domain_lookup_response::DomainLookupResponse;
 pub mod domain_redirects;

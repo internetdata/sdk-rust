@@ -950,6 +950,119 @@ async fn a_domain_lookup_escapes_its_domain_and_is_never_cached() {
     assert_eq!(stub.target("/domain/a/b?c").as_deref(), Some("/domain/a%2Fb%3Fc"));
 }
 
+/// A paid domain answer whose `ip_ranges` takes `ranges` and, when given, `domains`.
+fn domain_with_ip_ranges(domains: Option<&str>, ranges: &str) -> String {
+    let domains = domains.map(|d| format!(r#""domains":{d},"#)).unwrap_or_default();
+    format!(
+        r#"{{"domain":"zoom.us","is_registered":true,"has_a":true,"has_aaaa":true,"has_mx":true,"has_ns":true,"has_cname":false,"ip_ranges":{{"domain":"zoom.us","redirects_to":"","total":3,"ipv4":768,{domains}"ranges":{ranges}}}}}"#
+    )
+}
+
+/// The domains an organization's ranges are listed under, and the domain each
+/// range is listed under, read back as served; either left out reads as absent,
+/// never as an empty list or an empty string.
+#[tokio::test]
+async fn an_ip_ranges_answer_reads_its_domains_and_each_ranges_domain() {
+    let served = domain_with_ip_ranges(
+        Some(
+            r#"[{"domain":"zoom.us","total":2,"ipv4":512},{"domain":"zoom.com","total":1,"ipv4":256}]"#,
+        ),
+        r#"[{"range":"3.7.35.0/25","name":"A","country":"US","domain":"zoom.us"},{"range":"8.5.128.0/23","name":"B","country":"US","domain":"zoom.com"},{"range":"2600:9000::/32","name":"C","country":"US"}]"#,
+    );
+    let bare =
+        domain_with_ip_ranges(None, r#"[{"range":"3.7.35.0/25","name":"A","country":"US"}]"#);
+    let stub = Stub::start([
+        ("/domain/zoom.us".to_owned(), Route::ok(served)),
+        ("/domain/zoom.com".to_owned(), Route::ok(bare)),
+    ])
+    .await;
+    let client = stub.client().build().expect("build");
+
+    let grouped = client.lookup_domain("zoom.us").await.expect("lookup_domain");
+    let ranges = grouped.ip_ranges.expect("ip_ranges");
+    let domains = ranges.domains.expect("domains");
+    assert_eq!(domains.len(), 2);
+    assert_eq!(
+        (domains[0].domain.as_str(), domains[0].total, domains[0].ipv4),
+        ("zoom.us", 2, 512)
+    );
+    assert_eq!(
+        (domains[1].domain.as_str(), domains[1].total, domains[1].ipv4),
+        ("zoom.com", 1, 256)
+    );
+    assert_eq!(ranges.total, 3);
+    let listed: Vec<Option<&str>> = ranges.ranges.iter().map(|r| r.domain.as_deref()).collect();
+    assert_eq!(listed, [Some("zoom.us"), Some("zoom.com"), None]);
+
+    let single = client.lookup_domain("zoom.com").await.expect("lookup_domain");
+    let ranges = single.ip_ranges.expect("ip_ranges");
+    assert_eq!(ranges.domains, None, "an absent domains must read as absent, not as []");
+    assert_eq!(ranges.ranges[0].domain, None, "an absent domain must read as absent, not as \"\"");
+}
+
+/// A `domains` or a range's `domain` of a shape the API never serves is the
+/// API's own fault, as a `ranges` entry without its members is: a retried
+/// `ServerError` carrying the 200.
+#[tokio::test]
+async fn a_bad_ip_ranges_domains_or_range_domain_is_a_retried_server_error() {
+    const RANGE: &str = r#"{"range":"3.7.35.0/25","name":"A","country":"US"}"#;
+    let entry = |member: &str| format!("[{member}]");
+    let with_domains = |domains: &str| domain_with_ip_ranges(Some(domains), &entry(RANGE));
+    let with_range = |range: &str| domain_with_ip_ranges(None, &entry(range));
+    let cases = [
+        // What a bad `ranges` entry does today, the shapes below follow.
+        ("a range without its country", with_range(r#"{"range":"3.7.35.0/25","name":"A"}"#)),
+        ("a null range", domain_with_ip_ranges(None, "[null]")),
+        (
+            "a range whose name is a number",
+            with_range(r#"{"range":"3.7.35.0/25","name":5,"country":"US"}"#),
+        ),
+        ("domains that is an object", with_domains("{}")),
+        ("domains that is a string", with_domains(r#""zoom.us""#)),
+        ("a null domains entry", with_domains("[null]")),
+        ("an entry without domain", with_domains(r#"[{"total":1,"ipv4":256}]"#)),
+        ("an entry without total", with_domains(r#"[{"domain":"zoom.us","ipv4":256}]"#)),
+        ("an entry without ipv4", with_domains(r#"[{"domain":"zoom.us","total":1}]"#)),
+        (
+            "an entry whose domain is a number",
+            with_domains(r#"[{"domain":5,"total":1,"ipv4":256}]"#),
+        ),
+        (
+            "an entry whose total is a string",
+            with_domains(r#"[{"domain":"zoom.us","total":"x","ipv4":256}]"#),
+        ),
+        (
+            "an entry whose ipv4 is fractional",
+            with_domains(r#"[{"domain":"zoom.us","total":1,"ipv4":1.5}]"#),
+        ),
+        (
+            "a range whose domain is a number",
+            with_range(r#"{"range":"3.7.35.0/25","name":"A","country":"US","domain":5}"#),
+        ),
+        (
+            "a range whose domain is an object",
+            with_range(r#"{"range":"3.7.35.0/25","name":"A","country":"US","domain":{}}"#),
+        ),
+    ];
+    // Each case waits out two backoffs, so they run side by side.
+    let mut checks = tokio::task::JoinSet::new();
+    for (name, body) in cases {
+        checks.spawn(async move {
+            let stub = Stub::start([("/domain/zoom.us".to_owned(), Route::ok(body))]).await;
+            let client = stub.client().retries(2).build().expect("build");
+            let Err(err) = client.lookup_domain("zoom.us").await else {
+                panic!("{name}: read as an answer")
+            };
+            assert_eq!(err.kind(), ErrorKind::ServerError, "{name}: {err}");
+            assert_eq!(err.status(), Some(200), "{name}: the status");
+            assert_eq!(stub.count(), 3, "{name}: retried like an outage");
+        });
+    }
+    while let Some(check) = checks.join_next().await {
+        check.expect("case");
+    }
+}
+
 const ENTITLEMENT_BODY: &str = r#"{
   "org_id": "85bb51e4-2eb6-4a31-8e4d-02ba8b98fe61",
   "apikey": {

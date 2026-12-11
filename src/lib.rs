@@ -135,7 +135,7 @@ pub use models::{
 pub use models::{
     CohostedDomains, DisposableDetail, DnsAddressRecord, DnsCnameRecord, DnsMxRecord, DnsNsRecord,
     DomainBacklinks, DomainCompany, DomainDns, DomainHost, DomainIpRange, DomainIpRanges,
-    DomainLookupResponse, DomainRedirects, DomainReverseIp, DomainReverseMx, DomainReverseNs,
-    DomainWeb, DomainWebLinks,
+    DomainIpRangesDomain, DomainLookupResponse, DomainRedirects, DomainReverseIp, DomainReverseMx,
+    DomainReverseNs, DomainWeb, DomainWebLinks,
 };
 pub use models::{DatabaseFormat, Standing};
