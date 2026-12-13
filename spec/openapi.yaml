@@ -13,7 +13,7 @@ info:
     email: support@internetdata.io
     url: https://internetdata.io
   termsOfService: https://internetdata.io/terms
-  version: 2026.12.10
+  version: 2026.12.12.2
 servers:
   - url: https://internetdata.io
 tags:
@@ -1122,7 +1122,7 @@ paths:
                     is_ispproxy: false
                     is_pubproxy: false
                     is_hosting: true
-                    is_cdn: true
+                    is_cdn: false
                     is_bot: false
                     is_anycast: true
                     is_carrier: false
@@ -1166,11 +1166,7 @@ paths:
                       provider_name: ''
                       confidence: medium
                       last_seen: '2026-11-12'
-                    cdn:
-                      provider: cloudflare
-                      provider_name: Cloudflare
-                      confidence: high
-                      last_seen: '2026-11-13'
+                    cdn: {}
                     bot: {}
                     carrier: {}
                     satellite: {}
@@ -2146,12 +2142,24 @@ paths:
                     ip_ranges:
                       domain: example.com
                       redirects_to: ''
-                      total: 1
-                      ipv4: 256
+                      total: 2
+                      ipv4: 512
+                      domains:
+                        - domain: example.com
+                          total: 1
+                          ipv4: 256
+                        - domain: example.org
+                          total: 1
+                          ipv4: 256
                       ranges:
                         - range: 192.0.2.0/24
                           name: EXAMPLE-NET
                           country: US
+                          domain: example.com
+                        - range: 198.51.100.0/24
+                          name: EXAMPLE-NET
+                          country: US
+                          domain: example.org
                     disposable: {}
                     web:
                       url: https://example.com/
