@@ -882,11 +882,11 @@ impl LookupOptions {
     }
 
     /// Sends the `User-Agent` header of the request you are deciding on with
-    /// this lookup. On the Data plan the answer then carries `user_agent`: the
-    /// agent it names, and whether this address bears that out (`verified` for
-    /// a real Googlebot, `spoofed` for one posing as it). The basics never
-    /// answer one. An empty agent is none; a long one is sent whole, and the API
-    /// reads its first 1024 characters.
+    /// this lookup. On a paid plan that includes it the answer then carries
+    /// `user_agent`: the agent it names, and whether this address bears that
+    /// out (`verified` for a real Googlebot, `spoofed` for one posing as it).
+    /// The basics never answer one. An empty agent is none; a long one is sent
+    /// whole, and the API reads its first 1024 characters.
     /// [`Client::my_entitlement_with`], [`Client::lookup_asn_with`] and
     /// [`Client::lookup_domain_with`] refuse one as a bad request.
     pub fn user_agent(mut self, agent: impl Into<String>) -> Self {

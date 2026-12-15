@@ -13,7 +13,7 @@ info:
     email: support@internetdata.io
     url: https://internetdata.io
   termsOfService: https://internetdata.io/terms
-  version: 2026.12.14
+  version: 2026.12.14.2
 servers:
   - url: https://internetdata.io
 tags:
@@ -925,8 +925,8 @@ paths:
         decided by the presented key: on the free plan the fields in the address table's free
         column, on a
 
-        paid plan every field. The path also takes `AS15169` or a domain, as internetdata.io's pages
-        do,
+        paid plan its field tier's. The path also takes `AS15169` or a domain, as internetdata.io's
+        pages do,
 
         and then answers as `GET /asn/{asn}` or `GET /domain/{domain}` would.
       parameters:
@@ -948,9 +948,9 @@ paths:
             type: string
             maxLength: 1024
           description: >-
-            The `User-Agent` header of the request you are deciding on. With every field, on a paid
-            plan, the answer then carries `user_agent`, the agent it names and whether this address
-            bears that out. Never kept, and nothing sent with a lookup feeds our data.
+            The `User-Agent` header of the request you are deciding on. From the scale tier, the
+            answer then carries `user_agent`, the agent it names and whether this address bears that
+            out. Never kept, and nothing sent with a lookup feeds our data.
           example: Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)
       responses:
         '200':
@@ -1591,8 +1591,8 @@ paths:
                   summary: A free-plan key past its organization's quota, without Retry-After
                   value:
                     error: >-
-                      this organization's quota is used until it resets; the Data plan answers on,
-                      with every field: https://app.internetdata.io/billing/plan
+                      this organization's quota is used until it resets; a paid plan answers on:
+                      https://app.internetdata.io/billing/plan
                 e4:
                   summary: A paid key past its organization's quota or overage cap, without Retry-After
                   value:
@@ -1640,9 +1640,9 @@ paths:
             type: string
             maxLength: 1024
           description: >-
-            The `User-Agent` header of the request you are deciding on. With every field, on a paid
-            plan, the answer then carries `user_agent`, the agent it names and whether this address
-            bears that out. Never kept, and nothing sent with a lookup feeds our data.
+            The `User-Agent` header of the request you are deciding on. From the scale tier, the
+            answer then carries `user_agent`, the agent it names and whether this address bears that
+            out. Never kept, and nothing sent with a lookup feeds our data.
           example: Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)
       responses:
         '200':
@@ -1748,8 +1748,8 @@ paths:
                   summary: A free-plan key past its organization's quota, without Retry-After
                   value:
                     error: >-
-                      this organization's quota is used until it resets; the Data plan answers on,
-                      with every field: https://app.internetdata.io/billing/plan
+                      this organization's quota is used until it resets; a paid plan answers on:
+                      https://app.internetdata.io/billing/plan
                 e4:
                   summary: A paid key past its organization's quota or overage cap, without Retry-After
                   value:
@@ -1787,18 +1787,19 @@ paths:
         - Lookup
       summary: ASN lookup
       description: >
-        Answers what InternetData knows about one autonomous system: its registration on every plan,
+        Answers what InternetData knows about one autonomous system: its registration on every plan;
+        from the
 
-        and on a paid one its ASN Whois record, every prefix it announces in global BGP, with RPKI
-        status,
+        starter tier its ASN Whois record and every prefix it announces in global BGP, with RPKI
+        status, up to
 
-        up to 20000 per address family, its rank, Tier 1 flag, upstreams, peers and downstreams from
-        ASN
+        20000 per address family; from the scale tier its rank, Tier 1 flag, upstreams, peers and
+        downstreams
 
-        Extended, up to 20000 each (the counts beside them are always whole), and the domains it
-        hosts. An AS no
+        from ASN Extended, up to 20000 each (the counts beside them are always whole), and the
+        domains it hosts.
 
-        database knows answers its number with empty values.
+        An AS no database knows answers its number with empty values.
       parameters:
         - in: path
           name: asn
@@ -1994,8 +1995,8 @@ paths:
                   summary: A free-plan key past its organization's quota, without Retry-After
                   value:
                     error: >-
-                      this organization's quota is used until it resets; the Data plan answers on,
-                      with every field: https://app.internetdata.io/billing/plan
+                      this organization's quota is used until it resets; a paid plan answers on:
+                      https://app.internetdata.io/billing/plan
                 e4:
                   summary: A paid key past its organization's quota or overage cap, without Retry-After
                   value:
@@ -2034,20 +2035,23 @@ paths:
       summary: Domain lookup
       description: >
         Answers what InternetData knows about one domain from its latest snapshots: on every plan
+        whether it
 
-        whether it is registered and which DNS record types it has; on a paid one the records
+        is registered and which DNS record types it has; from the starter tier the records
         themselves, up to
 
-        100 a type, the network announcing each address, the other domains on its first IPv4
-        address, the
+        100 a type, the organization's IP ranges and whether it is a disposable email domain; from
+        the scale tier
 
-        domains naming it their nameserver or mail server, the company IP Company names by it, the
-        organization's
+        the network announcing each address, the other domains on its first IPv4 address, the
+        domains naming it
 
-        IP ranges, whether it is a disposable email domain, what its home page says of itself and
-        links to, and the domains whose home page
+        their nameserver or mail server, what its home page says of itself and links to, and the
+        domains whose
 
-        redirects or links to it. An internationalized name is answered under its punycode spelling.
+        home page redirects or links to it; on the max tier the company IP Company names by it. An
+
+        internationalized name is answered under its punycode spelling.
       parameters:
         - in: path
           name: domain
@@ -2259,8 +2263,8 @@ paths:
                   summary: A free-plan key past its organization's quota, without Retry-After
                   value:
                     error: >-
-                      this organization's quota is used until it resets; the Data plan answers on,
-                      with every field: https://app.internetdata.io/billing/plan
+                      this organization's quota is used until it resets; a paid plan answers on:
+                      https://app.internetdata.io/billing/plan
                 e4:
                   summary: A paid key past its organization's quota or overage cap, without Retry-After
                   value:
@@ -2479,8 +2483,8 @@ paths:
                       8.8.8.8:
                         status: 429
                         error: >-
-                          this organization's quota is used until it resets; the Data plan answers
-                          on, with every field: https://app.internetdata.io/billing/plan
+                          this organization's quota is used until it resets; a paid plan answers on:
+                          https://app.internetdata.io/billing/plan
         '400':
           description: The body is not a batch, or holds no items or more than 1000.
           content:
@@ -2623,9 +2627,9 @@ paths:
                       expires: null
                       allowed_cidrs: []
                     plan:
-                      key: data_4
-                      name: Data
-                      tier: max
+                      key: starter_4
+                      name: Starter
+                      tier: starter
                     usage:
                       requests: 580
                       quota: 1000000
@@ -3834,7 +3838,7 @@ components:
           allOf:
             - $ref: '#/components/schemas/UserAgentVerdict'
           description: >-
-            When the request sent `user_agent`, with every field, the agent it names and whether
+            When the request sent `user_agent`, from the scale tier, the agent it names and whether
             this address bears it out. Absent otherwise.
         cap_reached:
           type: boolean
@@ -5264,16 +5268,16 @@ components:
           description: |
             The plan the organization is on, as an identifier that is never
             renamed or reused: `free` for the free plan, or a paid plan's key.
-            Compare against it and show `name`. The Data plan is a key
-            per quota (`data_1`, `data_2` and on), each named Data.
-          example: data_4
+            Compare against it and show `name`. A paid plan is a key per
+            quota, every quota's key carrying its plan's `name`.
+          example: starter_4
         name:
           type: string
           description: |
             The plan's name, as the site and console show it: `Free` for
             the free plan. Show this rather than a name built from `key`: a
             plan's name can change, and its key never does.
-          example: Data
+          example: Starter
         tier:
           type: string
           enum:
