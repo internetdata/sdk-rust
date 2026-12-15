@@ -6,8 +6,8 @@
 //! Start with a free API key, no card needed: create one in the
 //! [console](https://app.internetdata.io) and pass it to [`Client::builder`].
 //! A free key answers the basics on its organization's quota. Past the quota,
-//! each lookup raises `quota_exceeded` until the quota resets. The Data plan
-//! answers every field, at the volume you need
+//! each lookup raises `quota_exceeded` until the quota resets. A paid plan
+//! answers more, at the volume you need
 //! ([pricing](https://internetdata.io/pricing)). A batch needs a paid plan, and
 //! the databases a key carrying the `db.download` scope, reached through
 //! [`Client::database`]. The OAuth sign-in, by device flow or by authorization
@@ -31,7 +31,7 @@
 //! which of them the API sends. `None` means "not in this answer", which is a
 //! different answer from `Some(false)`. Read the option itself wherever that
 //! matters, or `unwrap_or(false)` when all you want to know is whether an
-//! address is flagged. That includes the eight flags the Data plan serves and
+//! address is flagged. That includes the eight flags a paid plan may serve and
 //! the basics do not (`is_bot`, `is_carrier`, `is_satellite`, `is_ssh`,
 //! `is_smtp`, `is_web`, `is_dns_resolver` and `is_bittorrent`), the network's
 //! `asn.type`, and the address's `company` and `abuse`.

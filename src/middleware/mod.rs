@@ -110,9 +110,9 @@ pub struct Options {
     /// verdict could only be `not_bot`. One address is looked up with at most
     /// [`MAX_AGENTS_PER_ADDRESS`] crawler agents an hour: past those its lookup
     /// sends none, and a request passes as a crawler only where the answer's
-    /// `bot.verified` is true. A free key is never answered a verdict, which is
-    /// the Data plan's, so nothing is let through and
-    /// [`Options::on_missing_field`] says so once. Off by default, so the
+    /// `bot.verified` is true. The verdict needs a paid plan that includes it:
+    /// a key on any other plan is never answered one, so nothing is let through
+    /// and [`Options::on_missing_field`] says so once. Off by default, so the
     /// cache holds one answer per address rather than one per agent.
     pub allow_bots: bool,
 
@@ -361,7 +361,8 @@ impl Core {
         if agent.is_some() && !result.is_bogon && result.user_agent.is_none() {
             self.report(
                 "allow_bots sent the request's user agent, and the answer carries no user_agent \
-                 verdict, so no crawler is let through: the verdict is the Data plan's"
+                 verdict, so no crawler is let through: the verdict needs a paid plan that \
+                 includes it"
                     .to_owned(),
             )?;
         }

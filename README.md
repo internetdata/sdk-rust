@@ -18,7 +18,7 @@ Requires Rust 1.85 or newer. Everything is `async` and runs on tokio.
 
 ## Usage
 
-**Start with a free API key**, no card needed: create one in the [console](https://app.internetdata.io) and pass it in. A free key answers the basics on its organization's quota: the Tor, relay and anycast flags, the hostname, `location` to the country and `asn` without its `type`, an AS's registry row, and a domain's registration and record-type flags. Past the quota, each lookup raises `quota_exceeded` until the quota resets ([Errors](#errors)). The Data plan answers every field, the company and its abuse contact, the VPN and proxy flags, the city, WHOIS, the services and a domain's records among them, at the volume you need ([pricing](https://internetdata.io/pricing)).
+**Start with a free API key**, no card needed: create one in the [console](https://app.internetdata.io) and pass it in. A free key answers the basics on its organization's quota: the Tor, relay and anycast flags, the hostname, `location` to the country and `asn` without its `type`, an AS's registry row, and a domain's registration and record-type flags. Past the quota, each lookup raises `quota_exceeded` until the quota resets ([Errors](#errors)). A paid plan answers more, the company and its abuse contact, the VPN and proxy flags, the city, WHOIS, the services and a domain's records among them, at the volume you need ([pricing](https://internetdata.io/pricing)).
 
 ```rust
 use internetdata::Client;
@@ -34,24 +34,24 @@ println!("{}", result.is_tor);              // false
 println!("{}", result.is_anycast);          // false
 ```
 
-### Every field
+### A paid plan's fields
 
-The Data plan answers every field: `is_vpn`, `is_hosting`, `is_cdn`, the five proxy flags, `is_bot` and the carrier, satellite and service flags (`is_carrier`, `is_satellite`, `is_ssh`, `is_smtp`, `is_web`, `is_dns_resolver`, `is_bittorrent`) as well, the detail behind each flag, the city-level location, the network's `type` in `asn`, `whois` and `rwhois`, and `user_agent` when you send one ([below](#is-that-crawler-real)). A free key's answer leaves each of them out:
+A paid plan answers more: `is_vpn`, `is_hosting`, `is_cdn`, the five proxy flags, `is_bot` and the carrier, satellite and service flags (`is_carrier`, `is_satellite`, `is_ssh`, `is_smtp`, `is_web`, `is_dns_resolver`, `is_bittorrent`) as well, the detail behind each flag, the city-level location, the network's `type` in `asn`, `whois` and `rwhois`, and `user_agent` when you send one ([below](#is-that-crawler-real)), each on a plan that includes it. A free key's answer leaves each of them out:
 
 ```rust
 let result = client.lookup("146.70.116.130").await?;
-println!("{:?}", result.is_vpn);            // Some(true), on the Data plan
-println!("{:?}", result.location.city);     // Some("Vienna"), on the Data plan
+println!("{:?}", result.is_vpn);            // Some(true), on a paid plan
+println!("{:?}", result.location.city);     // Some("Vienna"), on a paid plan
 
 if let Some(vpn) = result.vpn.as_deref() {
-    println!("{:?}", vpn.provider);         // Some("mullvad"), on the Data plan
+    println!("{:?}", vpn.provider);         // Some("mullvad"), on a paid plan
 }
 if let Some(bot) = result.bot.as_deref() {
-    println!("{:?}", bot.agents);           // Some(["Googlebot"]) for a crawler's address, on the Data plan
+    println!("{:?}", bot.agents);           // Some(["Googlebot"]) for a crawler's address, on a paid plan that includes it
 }
 ```
 
-`is_ispproxy` and `ispproxy` are on the Data plan too: an ISP proxy, a proxy server in a datacenter on address space an internet service provider registers or announces, so you can treat it apart from a datacenter proxy. `ispproxy` names the `provider` and the days it was first and last seen, and says how sure we are in `confidence`.
+`is_ispproxy` and `ispproxy` are on a paid plan that includes them too: an ISP proxy, a proxy server in a datacenter on address space an internet service provider registers or announces, so you can treat it apart from a datacenter proxy. `ispproxy` names the `provider` and the days it was first and last seen, and says how sure we are in `confidence`.
 
 Every setting has a default, and `Client::builder()` is where you change one:
 
@@ -69,7 +69,7 @@ let client = Client::builder().api_key(key).timeout(Duration::from_secs(5)).buil
 
 ### Is that crawler real?
 
-Pass the `User-Agent` header of the request you are deciding on, and on the Data plan the answer carries `user_agent`: the agent it names and whether this address bears it out. A real Googlebot's address reads `verified`, and a scraper posing as Googlebot `spoofed`:
+Pass the `User-Agent` header of the request you are deciding on, and on a paid plan that includes it the answer carries `user_agent`: the agent it names and whether this address bears it out. A real Googlebot's address reads `verified`, and a scraper posing as Googlebot `spoofed`:
 
 ```rust
 use internetdata::{BatchOptions, LookupOptions, Verdict};
