@@ -8,7 +8,7 @@ use crate::models::{AsnLookupResponse, DomainLookupResponse};
 /// What a capped answer's error says: no figure and no plan, which an answer's
 /// own members do not name either.
 pub(crate) const CAPPED_MESSAGE: &str =
-    "this organization's lookups with every field are used up; this answer has the basics";
+    "this organization's quota is used up; this answer has the basics";
 
 /// What every failure from this crate is.
 ///

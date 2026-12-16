@@ -1758,7 +1758,7 @@ async fn a_capped_my_ip_raises_with_its_answer_and_is_sent_once() {
     assert!(!err.retryable());
     assert_eq!(
         err.message(),
-        "this organization's lookups with every field are used up; this answer has the basics"
+        "this organization's quota is used up; this answer has the basics"
     );
     let result = err.capped().and_then(|capped| capped.lookup()).expect("the answer");
     assert_eq!((result.ip.as_str(), result.cap_reached), ("45.83.91.1", Some(true)));
