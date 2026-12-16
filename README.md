@@ -36,7 +36,7 @@ println!("{}", result.is_anycast);          // false
 
 ### A paid plan's fields
 
-A paid plan answers more: `is_vpn`, `is_hosting`, `is_cdn`, the five proxy flags, `is_bot` and the carrier, satellite and service flags (`is_carrier`, `is_satellite`, `is_ssh`, `is_smtp`, `is_web`, `is_dns_resolver`, `is_bittorrent`) as well, the detail behind each flag, the city-level location, the network's `type` in `asn`, `whois` and `rwhois`, and `user_agent` when you send one ([below](#is-that-crawler-real)), each on a plan that includes it. A free key's answer leaves each of them out:
+A paid plan answers more: `is_vpn`, `is_hosting`, `is_cdn`, the five proxy flags, `is_bot`, `is_place` and the carrier, satellite and service flags (`is_carrier`, `is_satellite`, `is_ssh`, `is_smtp`, `is_web`, `is_dns_resolver`, `is_bittorrent`) as well, the detail behind each flag, the city-level location, the network's `type` in `asn`, `whois` and `rwhois`, and `user_agent` when you send one ([below](#is-that-crawler-real)), each on a plan that includes it. A free key's answer leaves each of them out:
 
 ```rust
 let result = client.lookup("146.70.116.130").await?;
@@ -52,6 +52,8 @@ if let Some(bot) = result.bot.as_deref() {
 ```
 
 `is_ispproxy` and `ispproxy` are on a paid plan that includes them too: an ISP proxy, a proxy server in a datacenter on address space an internet service provider registers or announces, so you can treat it apart from a datacenter proxy. `ispproxy` names the `provider` and the days it was first and last seen, and says how sure we are in `confidence`.
+
+`is_place` is on a paid plan, and `place` on a paid plan that includes it: the address's range serves a place, such as an airport, a hotel or a campus. `place` names its `category`, `name`, `brand`, `city`, `country`, `iata` and `confidence`, and its own point in `latitude` and `longitude`, each an `Option<f64>` that is `None` where the point is not known or your plan does not include it.
 
 Every setting has a default, and `Client::builder()` is where you change one:
 
@@ -408,7 +410,7 @@ let result = runtime.block_on(client.lookup("146.70.116.130"))?;
 
 ### Absent is not false
 
-The basics leave out `is_vpn`, `is_hosting`, `is_cdn`, the five proxy flags, `is_bot` and the carrier, satellite and service flags, the detail behind every flag but Tor's and relay's, `company`, `abuse`, `user_agent`, and the paid members of the shared objects, `location.city` and `asn.type` among them. Every answer carries `cap_reached`, which is always `false` and stays for the clients that read it. Every member an answer can leave out is an `Option`, because your key decides which of them the API sends: the eight flags `is_bot`, `is_carrier`, `is_satellite`, `is_ssh`, `is_smtp`, `is_web`, `is_dns_resolver` and `is_bittorrent`, `asn.type`, `company` and `abuse` included. `None` means "not in this answer", which is not the same answer as `Some(false)`, which means "checked, and no". A member the answer does serve is read as served, and a `company` or `abuse` that is `null` or missing its own `name` and `domain`, or `email`, fails the call.
+The basics leave out `is_vpn`, `is_hosting`, `is_cdn`, the five proxy flags, `is_bot`, `is_place` and the carrier, satellite and service flags, the detail behind every flag but Tor's and relay's, `company`, `abuse`, `user_agent`, and the paid members of the shared objects, `location.city` and `asn.type` among them. Every answer carries `cap_reached`, which is always `false` and stays for the clients that read it. Every member an answer can leave out is an `Option`, because your key decides which of them the API sends: the eight flags `is_bot`, `is_carrier`, `is_satellite`, `is_ssh`, `is_smtp`, `is_web`, `is_dns_resolver` and `is_bittorrent`, `asn.type`, `company` and `abuse` included. `None` means "not in this answer", which is not the same answer as `Some(false)`, which means "checked, and no". A member the answer does serve is read as served, and a `company` or `abuse` that is `null` or missing its own `name` and `domain`, or `email`, fails the call.
 
 ```rust
 result.is_hosting.unwrap_or(false);   // when you only want the flag

@@ -292,6 +292,70 @@ async fn a_condition_on_is_ispproxy_blocks_an_isp_proxy_and_reports_the_plan_gap
     assert_eq!(seen.lock().unwrap().len(), 1, "warned once");
 }
 
+/// A paid answer serves `is_place` and `place`, so a condition on the flag or on
+/// the place's category blocks an address in that place from a public peer and
+/// lets a served false through, and on a free key's answer, which lacks both, is
+/// a plan gap rather than a false.
+#[tokio::test]
+async fn a_condition_on_is_place_or_the_places_category_blocks_that_place() {
+    const AIRPORT_IP: &str = "45.83.91.7";
+    const HOTEL_IP: &str = "45.83.91.9";
+    let stub = Stub::start([
+        answer(AIRPORT_IP, json!({ "is_place": true, "place": { "category": "airport" } })),
+        answer(HOTEL_IP, json!({ "is_place": true, "place": { "category": "hotel" } })),
+        answer(PUBLIC_IP, json!({ "is_place": false, "place": {} })),
+        answer("45.83.91.8", json!({})),
+    ])
+    .await;
+    let (seen, warn) = warnings();
+    let core = |condition: Condition, on: OnMissingField| {
+        let client = stub.client().retries(0).build().expect("build");
+        Core::new(
+            Options::new()
+                .client(client)
+                .block_condition(vec![condition])
+                .on_missing_field(on)
+                .on_warn(warn.clone()),
+        )
+        .expect("core")
+    };
+
+    let by_flag = core(Condition::from([("is_place", true)]), OnMissingField::Fail);
+    for ip in [AIRPORT_IP, HOTEL_IP] {
+        assert!(
+            Req::from(ip).evaluate(&by_flag).await.expect("evaluate").blocked,
+            "{ip} is in a place"
+        );
+    }
+    assert!(
+        !Req::from(PUBLIC_IP).evaluate(&by_flag).await.expect("evaluate").blocked,
+        "a served false must pass"
+    );
+    let err = Req::from("45.83.91.8").evaluate(&by_flag).await.expect_err("a plan gap");
+    assert!(err.to_string().contains("is_place"), "{err}");
+
+    let place =
+        |category: &str| Condition::from([("place", Condition::from([("category", category)]))]);
+    let by_category = core(place("airport"), OnMissingField::Fail);
+    assert!(
+        Req::from(AIRPORT_IP).evaluate(&by_category).await.expect("evaluate").blocked,
+        "an airport's address must be blocked"
+    );
+    assert!(
+        !Req::from(HOTEL_IP).evaluate(&by_category).await.expect("evaluate").blocked,
+        "a hotel's address is no airport"
+    );
+    assert!(
+        !Req::from(PUBLIC_IP).evaluate(&by_category).await.expect("evaluate").blocked,
+        "no place matches no category"
+    );
+
+    let lenient = core(Condition::from([("is_place", true)]), OnMissingField::Warn);
+    let found = Req::from("45.83.91.8").evaluate(&lenient).await.expect("evaluate");
+    assert!(!found.blocked, "a flag the plan lacks never matches");
+    assert_eq!(seen.lock().unwrap().len(), 1, "warned once");
+}
+
 // The eight flags a paid plan or a free key's full answers serve and the basics
 // do not: held at their public `bool` until the next major, which reads an
 // absent one false.

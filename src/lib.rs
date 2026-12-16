@@ -123,9 +123,9 @@ pub use models::ispproxy_detail::Confidence as IspproxyConfidence;
 pub use models::user_agent_verdict::Verdict;
 pub use models::{
     AbuseContact, Asn, BitTorrentDetail, BotDetail, CarrierDetail, ClassDetail, Company,
-    DnsResolverDetail, HostedDomains, IspproxyDetail, Location, LookupResponse, ProxyDetail,
-    PubproxyDetail, ReverseIp, Rwhois, SatelliteDetail, SmtpDetail, SshDetail, UserAgentVerdict,
-    WebDetail, Whois,
+    DnsResolverDetail, HostedDomains, IspproxyDetail, Location, LookupResponse, PlaceDetail,
+    ProxyDetail, PubproxyDetail, ReverseIp, Rwhois, SatelliteDetail, SmtpDetail, SshDetail,
+    UserAgentVerdict, WebDetail, Whois,
 };
 pub use models::{AsnHostedDomains, AsnLookupResponse, AsnPrefix, ReverseAsn};
 pub use models::{

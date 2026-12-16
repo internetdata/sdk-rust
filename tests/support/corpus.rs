@@ -80,6 +80,12 @@ pub struct CrawlerAgents {
 pub struct BogonResponse {
     pub why: String,
     pub answer: serde_json::Map<String, Value>,
+    /// The flags a bogon carries, every one false.
+    #[serde(rename = "flagsFalse")]
+    pub flags_false: Vec<String>,
+    /// The detail objects a bogon carries, every one empty.
+    #[serde(rename = "emptyObjects")]
+    pub empty_objects: Vec<String>,
 }
 
 #[derive(Deserialize)]

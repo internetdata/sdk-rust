@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 
 use internetdata::{
     BatchOptions, Client, Error, ErrorKind, IspproxyConfidence, IspproxyDetail, LookupOptions,
+    PlaceDetail,
 };
 use support::{KEY, Route, Stub, answer, answer_value};
 
@@ -370,6 +371,118 @@ async fn an_isp_proxys_detail_of_the_wrong_type_fails_the_call() {
         assert_eq!(err.status(), Some(200), "{shape}: {err}");
         assert_eq!(stub.count(), 2, "{shape}: an unreadable answer was not retried");
     }
+}
+
+/// A place's own point is `null` where it is not known, which reads as `None`
+/// (never zero), and a number reads as the double served; a free key's answer
+/// carries neither `is_place` nor `place`, and a paid answer for an address with
+/// no place serves `place` as `{}`.
+#[tokio::test]
+async fn a_places_answer_says_so_and_a_null_point_is_none() {
+    let place = |latitude: serde_json::Value, longitude: serde_json::Value| {
+        serde_json::json!({
+            "category": "airport",
+            "name": "Heathrow Airport",
+            "brand": "Heathrow Airport Holdings",
+            "latitude": latitude,
+            "longitude": longitude,
+            "city": "West Drayton",
+            "country": "GB",
+            "iata": "LHR",
+            "confidence": "high",
+        })
+    };
+    let paid = |ip: &str, place: serde_json::Value| {
+        let mut body = answer_value(ip);
+        body["is_place"] = serde_json::json!(true);
+        body["place"] = place;
+        (format!("/{ip}"), Route::ok(body.to_string()))
+    };
+    let mut no_place = answer_value("45.83.91.5");
+    no_place["is_place"] = serde_json::json!(false);
+    no_place["place"] = serde_json::json!({});
+    let mut no_point = place(serde_json::json!(null), serde_json::json!(null));
+    no_point.as_object_mut().expect("an object").retain(|member, _| !member.ends_with("itude"));
+    let stub = Stub::start([
+        paid("45.83.91.1", place(serde_json::json!(51.4775), serde_json::json!(-0.46139))),
+        paid("45.83.91.2", place(serde_json::json!(null), serde_json::json!(null))),
+        paid("45.83.91.3", place(serde_json::json!(0), serde_json::json!(-2))),
+        ("/45.83.91.4".to_owned(), Route::ok(answer_value("45.83.91.4").to_string())),
+        ("/45.83.91.5".to_owned(), Route::ok(no_place.to_string())),
+        paid("45.83.91.6", no_point),
+    ])
+    .await;
+    let client = stub.client().retries(0).build().expect("build");
+
+    let result = client.lookup("45.83.91.1").await.expect("a place with a point");
+    assert_eq!(result.is_place, Some(true), "is_place reads straight off the result");
+    let detail = result.place.as_deref().expect("a paid answer's place");
+    assert_eq!(detail.category.as_deref(), Some("airport"));
+    assert_eq!(detail.name.as_deref(), Some("Heathrow Airport"));
+    assert_eq!(detail.brand.as_deref(), Some("Heathrow Airport Holdings"));
+    assert_eq!(detail.latitude, Some(51.4775));
+    assert_eq!(detail.longitude, Some(-0.46139));
+    assert_eq!(detail.city.as_deref(), Some("West Drayton"));
+    assert_eq!(detail.country.as_deref(), Some("GB"));
+    assert_eq!(detail.iata.as_deref(), Some("LHR"));
+    assert_eq!(detail.confidence.as_deref(), Some("high"));
+
+    let result = client.lookup("45.83.91.2").await.expect("a place with a null point reads");
+    let detail = result.place.as_deref().expect("the place");
+    assert_eq!(detail.latitude, None, "a null latitude is not 0");
+    assert_eq!(detail.longitude, None, "a null longitude is not 0");
+    assert_eq!(detail.name.as_deref(), Some("Heathrow Airport"), "the rest of it still reads");
+
+    let result = client.lookup("45.83.91.3").await.expect("a point at zero reads");
+    let detail = result.place.as_deref().expect("the place");
+    assert_eq!(detail.latitude, Some(0.0), "a served 0 is a point");
+    assert_eq!(detail.longitude, Some(-2.0), "an integer reads as a double");
+
+    let result = client.lookup("45.83.91.6").await.expect("a place with no point at all reads");
+    let detail = result.place.as_deref().expect("the place");
+    assert_eq!((detail.latitude, detail.longitude), (None, None), "a missing point is None");
+
+    let free = client.lookup("45.83.91.4").await.expect("a free key's answer");
+    assert_eq!(free.is_place, None, "absent on a free answer");
+    assert!(free.place.is_none(), "absent on a free answer");
+
+    let no = client.lookup("45.83.91.5").await.expect("a paid answer with no place");
+    assert_eq!(no.is_place, Some(false));
+    assert_eq!(no.place.as_deref(), Some(&PlaceDetail::default()), "served as `{{}}`");
+}
+
+/// A wrong TYPE in a place fails the call as a retried server error, the way
+/// every other member's does, a point of `"x"` included.
+#[tokio::test]
+async fn a_places_detail_of_the_wrong_type_fails_the_call() {
+    for (shape, detail) in [
+        ("a string latitude", serde_json::json!({"latitude": "x"})),
+        ("a numeric string longitude", serde_json::json!({"longitude": "51.4"})),
+        ("a boolean latitude", serde_json::json!({"latitude": true})),
+        ("an array longitude", serde_json::json!({"longitude": []})),
+        ("a numeric category", serde_json::json!({"category": 1})),
+        ("a numeric iata", serde_json::json!({"iata": 5})),
+        ("a string place", serde_json::json!("airport")),
+    ] {
+        let mut body = answer_value("45.83.91.1");
+        body["is_place"] = serde_json::json!(true);
+        body["place"] = detail;
+        let stub = Stub::start([("/45.83.91.1".to_owned(), Route::ok(body.to_string()))]).await;
+        let client = stub.client().retries(1).no_cache().build().expect("build");
+
+        let err = client.lookup("45.83.91.1").await.expect_err(shape);
+
+        assert_eq!(err.kind(), ErrorKind::ServerError, "{shape}: {err}");
+        assert_eq!(err.status(), Some(200), "{shape}: {err}");
+        assert_eq!(stub.count(), 2, "{shape}: an unreadable answer was not retried");
+    }
+
+    let mut body = answer_value("45.83.91.1");
+    body["is_place"] = serde_json::json!("yes");
+    let stub = Stub::start([("/45.83.91.1".to_owned(), Route::ok(body.to_string()))]).await;
+    let client = stub.client().retries(0).no_cache().build().expect("build");
+    let err = client.lookup("45.83.91.1").await.expect_err("a string flag");
+    assert_eq!(err.kind(), ErrorKind::ServerError, "{err}");
 }
 
 /// A paid answer's `is_bot` and `bot` say whose bot it is: both read off the
@@ -1756,10 +1869,7 @@ async fn a_capped_my_ip_raises_with_its_answer_and_is_sent_once() {
     assert_eq!(err.kind(), ErrorKind::QuotaExceeded);
     assert_eq!(err.status(), Some(200));
     assert!(!err.retryable());
-    assert_eq!(
-        err.message(),
-        "this organization's quota is used up; this answer has the basics"
-    );
+    assert_eq!(err.message(), "this organization's quota is used up; this answer has the basics");
     let result = err.capped().and_then(|capped| capped.lookup()).expect("the answer");
     assert_eq!((result.ip.as_str(), result.cap_reached), ("45.83.91.1", Some(true)));
     assert_eq!(stub.count(), 1, "a capped answer was retried");

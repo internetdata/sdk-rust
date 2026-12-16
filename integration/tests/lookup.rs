@@ -116,7 +116,7 @@ async fn a_batch_without_a_key_is_refused_once_and_its_bogon_still_answered() {
 /// the detail behind every flag but Tor's and relay's, `company`, `abuse` and
 /// `user_agent`. A free key's answer and a keyless one carry none of them, so
 /// each reads ABSENT rather than false, `is_ispproxy` and `ispproxy` among them.
-const PAID_MEMBERS: [&str; 35] = [
+const PAID_MEMBERS: [&str; 37] = [
     "is_vpn",
     "is_hosting",
     "is_cdn",
@@ -133,6 +133,7 @@ const PAID_MEMBERS: [&str; 35] = [
     "is_web",
     "is_dns_resolver",
     "is_bittorrent",
+    "is_place",
     "vpn",
     "hosting",
     "cdn",
@@ -149,6 +150,7 @@ const PAID_MEMBERS: [&str; 35] = [
     "web",
     "dns_resolver",
     "bittorrent",
+    "place",
     "company",
     "abuse",
     "user_agent",

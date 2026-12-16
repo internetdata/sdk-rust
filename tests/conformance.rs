@@ -199,6 +199,15 @@ async fn a_bogon_is_answered_locally_in_the_widest_shape() {
         let result = client.lookup(ip).await.expect("lookup");
 
         let mut want = data.bogon_response.answer.clone();
+        // The corpus's `answer` lacked `is_place` and `place` (2026-12-16) while
+        // its own lists name them, so a member the lists declare is added when
+        // the answer leaves it out: what a bogon carries is what the lists say.
+        for flag in &data.bogon_response.flags_false {
+            want.entry(flag.clone()).or_insert(json!(false));
+        }
+        for object in &data.bogon_response.empty_objects {
+            want.entry(object.clone()).or_insert(json!({}));
+        }
         let carried = ip.strip_prefix("::ffff:").unwrap_or(ip);
         want.insert("ip".to_owned(), json!(carried));
         let want: LookupResponse =
@@ -248,13 +257,16 @@ async fn a_lookup_preserves_absent_versus_false_across_every_plan_shape() {
         let mut wire = None;
         for call_number in 1..=case.repeat.unwrap_or(1) {
             let outcome = match case.call.as_str() {
-                "lookup" => {
-                    client.lookup(&target).await.map(|result| to_wire(&result.answer)).map_err(
-                        |e| {
-                            (to_wire_opt(e.capped().and_then(|c| c.lookup()).map(|l| &l.answer)), e)
-                        },
-                    )
-                }
+                "lookup" => client
+                    .lookup(&target)
+                    .await
+                    .map(|result| {
+                        check_place_through_the_accessors(name, &result, &case.expect.members);
+                        to_wire(&result.answer)
+                    })
+                    .map_err(|e| {
+                        (to_wire_opt(e.capped().and_then(|c| c.lookup()).map(|l| &l.answer)), e)
+                    }),
                 "lookupAsn" => {
                     let asn = case.target.as_u64().and_then(|asn| u32::try_from(asn).ok());
                     let answer = client.lookup_asn(asn.expect("an AS number")).await;
@@ -327,6 +339,37 @@ fn check_members(name: &str, wire: &Value, expect: &corpus::AnswerMembers) {
             let got = held.get(member);
             assert_eq!(got, Some(want), "{name}: {object}.{member} must be present and {want}");
         }
+    }
+}
+
+/// `presentIn` read off the re-encoded wire passes for two members whose fields
+/// are swapped both ways, so each `place` member is read again through the
+/// typed field it should land in, and `is_place` through its own. A member this
+/// does not know fails the suite rather than going unread.
+fn check_place_through_the_accessors(
+    name: &str,
+    result: &internetdata::Lookup,
+    expect: &corpus::AnswerMembers,
+) {
+    if let Some(want) = expect.present.get("is_place") {
+        assert_eq!(json!(result.is_place), *want, "{name}: is_place, read off the result");
+    }
+    let Some(members) = expect.present_in.get("place") else { return };
+    let place = result.place.as_deref().unwrap_or_else(|| panic!("{name}: place is absent"));
+    for (member, want) in members {
+        let got = match member.as_str() {
+            "category" => json!(place.category),
+            "name" => json!(place.name),
+            "brand" => json!(place.brand),
+            "latitude" => json!(place.latitude),
+            "longitude" => json!(place.longitude),
+            "city" => json!(place.city),
+            "country" => json!(place.country),
+            "iata" => json!(place.iata),
+            "confidence" => json!(place.confidence),
+            other => panic!("{name}: place.{other} has no typed accessor read here"),
+        };
+        assert_eq!(&got, want, "{name}: place.{member}, read off the typed field");
     }
 }
 
