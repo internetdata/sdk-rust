@@ -2,6 +2,25 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.2.2 are described by their release commits.
 
+## 4.5.0 - 2026-12-16
+
+### Features
+
+- Read whether an address is in a place: is_place and place ([`aea5e47`](https://github.com/internetdata/sdk-rust/commit/aea5e477aec6b3e0df8fa82300ffb640f10d9a4e))
+- Spec 2026.12.16: IP Place's is_place and place, and the point read as a plain Option<f64> ([`e4613bc`](https://github.com/internetdata/sdk-rust/commit/e4613bcdbdbf8ccd8f2cb1dabefe4e568f3437f6))
+
+### Fixes
+
+- A capped answer's message says the organization's quota is used up ([`f9d5ce0`](https://github.com/internetdata/sdk-rust/commit/f9d5ce034797a1750e50e371edf7f0c322e983d7))
+- Spec 2026.12.14.2: what a paid plan answers, with no plan named ([`b24346c`](https://github.com/internetdata/sdk-rust/commit/b24346c792e55a20026b93c9ddebb090b34bf7a6))
+- Spec 2026.12.14: an ISP proxy's medium confidence, reworded ([`d3432c5`](https://github.com/internetdata/sdk-rust/commit/d3432c5778aac5a072a97cb3eeb51d2434b5f913))
+- Spec 2026.12.12.2: two response examples follow what the API answers ([`f5a6a4f`](https://github.com/internetdata/sdk-rust/commit/f5a6a4f0385a95d438af864aaeb2005c00f17586))
+- Test corpus: IP Place, the capped wording and new crawler terms ([`ed67931`](https://github.com/internetdata/sdk-rust/commit/ed679315e1d8e0311c901c992572884c407e5af6))
+- Middleware: allow_bots sends the User-Agent of 2 more named crawlers ([`eeb420f`](https://github.com/internetdata/sdk-rust/commit/eeb420f13186cad505168e3823e6741cdedefd3f))
+- Middleware: allow_bots sends the User-Agent of 5 more named crawlers ([`1b27850`](https://github.com/internetdata/sdk-rust/commit/1b278502c3e5b150e34c4dd389da3332ae51cea1))
+- Middleware: allow_bots sends the User-Agent of 4 more named crawlers ([`eb8a367`](https://github.com/internetdata/sdk-rust/commit/eb8a3672b50ab181f04d3ba3571ce3d68312e4e9))
+- Middleware: allow_bots sends the User-Agent of 7 more named crawlers ([`438ef60`](https://github.com/internetdata/sdk-rust/commit/438ef604c6b2ca685d01cf2cde7350a194691968))
+
 ## 4.4.0 - 2026-12-11
 
 ### Features
