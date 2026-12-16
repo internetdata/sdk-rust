@@ -92,6 +92,8 @@ pub mod location;
 pub use self::location::Location;
 pub mod lookup_response;
 pub use self::lookup_response::LookupResponse;
+pub mod place_detail;
+pub use self::place_detail::PlaceDetail;
 pub mod proxy_detail;
 pub use self::proxy_detail::ProxyDetail;
 pub mod pubproxy_detail;

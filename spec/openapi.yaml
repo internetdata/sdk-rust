@@ -13,7 +13,7 @@ info:
     email: support@internetdata.io
     url: https://internetdata.io
   termsOfService: https://internetdata.io/terms
-  version: 2026.12.14.2
+  version: 2026.12.16
 servers:
   - url: https://internetdata.io
 tags:
@@ -1014,6 +1014,7 @@ paths:
                     is_web: false
                     is_dns_resolver: false
                     is_bittorrent: false
+                    is_place: false
                     location:
                       continent: EU
                       continent_name: Europe
@@ -1061,6 +1062,7 @@ paths:
                     web: []
                     dns_resolver: {}
                     bittorrent: {}
+                    place: {}
                     asn:
                       asn: 9009
                       name: M247 Europe SRL
@@ -1132,6 +1134,7 @@ paths:
                     is_web: true
                     is_dns_resolver: true
                     is_bittorrent: true
+                    is_place: false
                     location:
                       continent: OC
                       continent_name: Oceania
@@ -1207,6 +1210,7 @@ paths:
                       peak_num_ports: 9
                       indexer: false
                       clients: []
+                    place: {}
                     asn:
                       asn: 13335
                       name: Cloudflare, Inc.
@@ -1298,6 +1302,7 @@ paths:
                     is_web: false
                     is_dns_resolver: false
                     is_bittorrent: false
+                    is_place: false
                     location:
                       continent: NA
                       continent_name: North America
@@ -1357,6 +1362,7 @@ paths:
                     web: []
                     dns_resolver: {}
                     bittorrent: {}
+                    place: {}
                     asn:
                       asn: 15169
                       name: Google LLC
@@ -1428,6 +1434,7 @@ paths:
                     is_web: false
                     is_dns_resolver: false
                     is_bittorrent: false
+                    is_place: false
                     location:
                       continent: ''
                       continent_name: ''
@@ -1467,6 +1474,7 @@ paths:
                     web: []
                     dns_resolver: {}
                     bittorrent: {}
+                    place: {}
                     asn:
                       asn: 0
                       name: ''
@@ -1513,6 +1521,83 @@ paths:
                     hosted_domains:
                       total: 0
                       domains: []
+                    cap_reached: false
+                scalePlace:
+                  summary: 'The scale tier: an airport''s network'
+                  value:
+                    ip: 185.143.36.10
+                    is_bogon: false
+                    is_vpn: false
+                    is_tor: false
+                    is_relay: false
+                    is_resproxy: false
+                    is_dcproxy: false
+                    is_mobproxy: false
+                    is_ispproxy: false
+                    is_pubproxy: false
+                    is_hosting: false
+                    is_cdn: false
+                    is_bot: false
+                    is_anycast: false
+                    is_carrier: false
+                    is_satellite: false
+                    is_ssh: false
+                    is_smtp: false
+                    is_web: false
+                    is_dns_resolver: false
+                    is_bittorrent: false
+                    is_place: true
+                    location:
+                      continent: EU
+                      continent_name: Europe
+                      country: GB
+                      country_name: United Kingdom
+                      timezone: Europe/London
+                      currency_code: GBP
+                      currency_name: Pound
+                      currency_symbol: £
+                      flag_emoji: 🇬🇧
+                      flag_unicode: U+1F1EC U+1F1E7
+                      region: England
+                      region_code: GB-ENG
+                      city: Harmondsworth
+                      postal_code: UB7
+                      latitude: 51.48836
+                      longitude: -0.47757
+                      accuracy_radius: 200
+                      geoname_id: '6951076'
+                      dma_code: ''
+                      last_changed: '2026-10-02'
+                    vpn: {}
+                    tor: {}
+                    relay: {}
+                    hosting: {}
+                    cdn: {}
+                    bot: {}
+                    carrier: {}
+                    satellite: {}
+                    ssh: {}
+                    smtp: {}
+                    web: []
+                    dns_resolver: {}
+                    bittorrent: {}
+                    place:
+                      category: airport
+                      name: Heathrow Airport
+                      brand: ''
+                      city: West Drayton
+                      country: GB
+                      iata: LHR
+                      confidence: high
+                    asn:
+                      asn: 5089
+                      name: Virgin Media Limited
+                      domain: virginmedia.com
+                      type: isp
+                      prefix: 185.143.36.0/24
+                      country: GB
+                      rpki_status: not_found
+                    hostname: ''
                     cap_reached: false
         '400':
           description: Not an address, an AS number or a domain.
@@ -2362,6 +2447,7 @@ paths:
                         is_web: false
                         is_dns_resolver: false
                         is_bittorrent: false
+                        is_place: false
                         location:
                           continent: EU
                           continent_name: Europe
@@ -2409,6 +2495,7 @@ paths:
                         web: []
                         dns_resolver: {}
                         bittorrent: {}
+                        place: {}
                         asn:
                           asn: 9009
                           name: M247 Europe SRL
@@ -3735,6 +3822,11 @@ components:
         is_bittorrent:
           type: boolean
           description: 'In BitTorrent IP: a BitTorrent client was seen here in the last 90 days. On a paid plan.'
+        is_place:
+          type: boolean
+          description: >-
+            In IP Place: the address's range serves a place, such as an airport, a hotel or a
+            campus. On a paid plan.
         vpn:
           allOf:
             - $ref: '#/components/schemas/ClassDetail'
@@ -3808,6 +3900,10 @@ components:
           allOf:
             - $ref: '#/components/schemas/BitTorrentDetail'
           description: '`{}` when `is_bittorrent` is false. On a paid plan.'
+        place:
+          allOf:
+            - $ref: '#/components/schemas/PlaceDetail'
+          description: IP Place's row, `{}` when `is_place` is false. From the scale tier.
         location:
           $ref: '#/components/schemas/Location'
         asn:
@@ -4004,6 +4100,46 @@ components:
         confidence:
           type: string
           description: '`high`, `medium` or `low`.'
+    PlaceDetail:
+      type: object
+      properties:
+        category:
+          type: string
+          description: >-
+            The kind of place the range serves, such as `airport`, `hotel`, `stadium` or
+            `university`: one of IP Place's categories, which grow over time.
+        name:
+          type: string
+          description: The place's name, empty where it is not known or the place moves.
+        brand:
+          type: string
+          description: The brand or chain the place belongs to, empty where none is known.
+        latitude:
+          type: number
+          format: double
+          nullable: true
+          description: The place's own latitude, `null` where it is not known. On the max tier.
+        longitude:
+          type: number
+          format: double
+          nullable: true
+          description: The place's own longitude, `null` where it is not known. On the max tier.
+        city:
+          type: string
+          description: >-
+            The place's city, or the range's where the place's is not known; empty for a place that
+            moves.
+        country:
+          type: string
+          description: ISO 3166 country code of the place, or of the range where the place's is not known.
+        iata:
+          type: string
+          description: An airport's three-letter IATA code, empty for any other place.
+        confidence:
+          type: string
+          description: >-
+            `high` where the range serves the place named, `medium` where it may serve any of an
+            operator's sites.
     UserAgentVerdict:
       type: object
       properties:
@@ -5170,8 +5306,8 @@ components:
             type: string
             maxLength: 1024
           description: >-
-            Each address's `User-Agent`, keyed by the string it is sent as in `ips`. With every
-            field, that address's answer then carries `user_agent`, as a single lookup's does. Never
+            Each address's `User-Agent`, keyed by the string it is sent as in `ips`. From the scale
+            tier, that address's answer then carries `user_agent`, as a single lookup's does. Never
             kept.
       description: Up to 1000 items across the three arrays, each optional.
     BatchLookupResponse:

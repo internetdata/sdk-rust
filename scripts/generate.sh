@@ -65,7 +65,7 @@ SELECTED="${SELECTED}:HostedDomains:WebDetail:BatchLookupRequest:BatchLookupErro
 SELECTED="${SELECTED}:AsnLookupResponse:AsnPrefix:AsnHostedDomains:DomainLookupResponse:DomainDns"
 SELECTED="${SELECTED}:DnsAddressRecord:DnsMxRecord:DnsNsRecord:DnsCnameRecord"
 SELECTED="${SELECTED}:DomainIpRanges:DomainIpRangesDomain:DomainIpRange:ClassDetail:ProxyDetail"
-SELECTED="${SELECTED}:IspproxyDetail:PubproxyDetail"
+SELECTED="${SELECTED}:IspproxyDetail:PlaceDetail:PubproxyDetail"
 SELECTED="${SELECTED}:CarrierDetail:SatelliteDetail:SshDetail:SmtpDetail:DnsResolverDetail"
 SELECTED="${SELECTED}:BitTorrentDetail:DisposableDetail"
 SELECTED="${SELECTED}:DomainHost:CohostedDomains:DomainWeb:DomainWebLinks:DomainRedirects:DomainBacklinks"
@@ -96,6 +96,18 @@ perl -0777 -pe '
     }
 ' spec/openapi.yaml >.gen/spec/openapi.yaml
 
+# IP Place's point (spec 2026.12.16) is `nullable: true`, which the generator
+# writes as `Option<Option<f64>>` behind serde_with's double_option, a crate
+# this one does not carry. A plain `Option<f64>` reads a missing member and a
+# `null` as `None` and still refuses `"x"`, the same type `Location.latitude`
+# has, so the copy the generator reads loses the flag on those two members.
+perl -0777 -pi -e '
+    for my $member (qw(latitude longitude)) {
+        s{(\n    PlaceDetail:\n(?: {6}.*\n|\n)*? {8}\Q$member\E:\n {10}type: number\n {10}format: double\n) {10}nullable: true\n}{$1}
+            or die "PlaceDetail.$member is no longer a nullable double to hold back\n";
+    }
+' .gen/spec/openapi.yaml
+
 docker run --rm \
     -v "$PWD/.gen/spec:/spec:ro" \
     -v "$PWD/.gen:/out" \
@@ -116,6 +128,13 @@ mkdir -p src/generated
 cp -R .gen/src/models src/generated/models
 
 rm -rf .gen
+
+# serde_with is not a dependency (the nullable members it serves are held to a
+# plain Option above), so a model naming it would not compile.
+if grep -ln 'serde_with' src/generated/models/*.rs; then
+    echo "a model above is a nullable member that needs serde_with: teach this script its shape" >&2
+    exit 1
+fi
 
 # The members an answer can leave out and a present `null` still fails: the
 # eight flags, the AS's `type`, and the address's `company` and `abuse`. serde

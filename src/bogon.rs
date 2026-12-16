@@ -78,6 +78,7 @@ pub(crate) fn bogon_lookup(ip: &str) -> Lookup {
             is_web: Some(false),
             is_dns_resolver: Some(false),
             is_bittorrent: Some(false),
+            is_place: Some(false),
             vpn: Some(Box::default()),
             tor: Box::default(),
             relay: Box::default(),
@@ -96,6 +97,7 @@ pub(crate) fn bogon_lookup(ip: &str) -> Lookup {
             web: Some(Vec::new()),
             dns_resolver: Some(Box::default()),
             bittorrent: Some(Box::default()),
+            place: Some(Box::default()),
             location: Box::new(Location {
                 region: empty(),
                 region_code: empty(),
