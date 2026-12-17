@@ -199,15 +199,6 @@ async fn a_bogon_is_answered_locally_in_the_widest_shape() {
         let result = client.lookup(ip).await.expect("lookup");
 
         let mut want = data.bogon_response.answer.clone();
-        // The corpus's `answer` lacked `is_place` and `place` (2026-12-16) while
-        // its own lists name them, so a member the lists declare is added when
-        // the answer leaves it out: what a bogon carries is what the lists say.
-        for flag in &data.bogon_response.flags_false {
-            want.entry(flag.clone()).or_insert(json!(false));
-        }
-        for object in &data.bogon_response.empty_objects {
-            want.entry(object.clone()).or_insert(json!({}));
-        }
         let carried = ip.strip_prefix("::ffff:").unwrap_or(ip);
         want.insert("ip".to_owned(), json!(carried));
         let want: LookupResponse =
