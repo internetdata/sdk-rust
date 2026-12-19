@@ -2,6 +2,18 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.2.2 are described by their release commits.
 
+## 4.6.0 - 2026-12-19
+
+### Fixes
+
+- Read an AS number above 2^31 in a prefix's other_origins (Vec<i64>) ([`93a3e8f`](https://github.com/internetdata/sdk-rust/commit/93a3e8fc2b58a16d4f03ac42651c458491a53a5e))
+- Test corpus: seven more crawler terms ([`454be34`](https://github.com/internetdata/sdk-rust/commit/454be342d1ccc20a4889fd93a17b614a8f5e6524))
+- Middleware: allow_bots sends the User-Agent of 7 more named crawlers ([`cca5e7a`](https://github.com/internetdata/sdk-rust/commit/cca5e7af39ca5f206484f0b9a47000766b970e0a))
+- Test corpus: two more crawler terms, and seven agents that are no crawler ([`1c3b058`](https://github.com/internetdata/sdk-rust/commit/1c3b05848bfc7c552e4ae2f94d4d989bb4a68979))
+- Middleware: allow_bots sends the User-Agent of 2 more named crawlers ([`af82340`](https://github.com/internetdata/sdk-rust/commit/af823404a8f93416a39474041a337350fbb1d169))
+- Test corpus: a bogon's is_place and place, and four more crawler terms ([`5afb22b`](https://github.com/internetdata/sdk-rust/commit/5afb22b27954cf47bb0a085479331bb2cd999d67))
+- Middleware: allow_bots sends the User-Agent of 4 more named crawlers ([`de851d8`](https://github.com/internetdata/sdk-rust/commit/de851d8f741bda8541baaa531fffb40944b2bcfd))
+
 ## 4.5.0 - 2026-12-16
 
 ### Features
