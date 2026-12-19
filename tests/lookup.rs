@@ -1851,6 +1851,40 @@ async fn a_seen_day_that_is_no_full_date_is_a_retried_server_error() {
     }
 }
 
+/// A paid answer lists a private-use AS above 2^31 - 1 among a prefix's
+/// `other_origins`, and it reads as served; as an `i32` it failed the whole
+/// `lookup_asn` as a retried server error. A string, a number past `i64` and a
+/// fraction there still do.
+#[tokio::test]
+async fn an_other_origin_above_2_to_the_31_reads_as_served() {
+    let corpus = support::corpus::load();
+    let mut asn =
+        corpus.lookup.iter().find(|c| c.name == "asn-paid-answer").expect("case").body.clone();
+    asn["prefixes"][0]["other_origins"] = serde_json::from_str("[4294836469, 64496]").unwrap();
+    let stub = Stub::start([("/asn/9009".to_owned(), Route::ok(asn.to_string()))]).await;
+    let client = stub.client().no_cache().build().expect("build");
+
+    let read = client.lookup_asn(9009).await.expect("the AS");
+
+    let origins = &read.prefixes.as_ref().expect("prefixes")[0].other_origins;
+    assert_eq!(serde_json::to_string(origins).unwrap(), "[4294836469,64496]");
+    assert_eq!(stub.count(), 1, "read on the first answer");
+
+    for bad in ["\"4294836469\"", "9223372036854775808", "1.5", "null"] {
+        asn["prefixes"][0]["other_origins"] =
+            serde_json::from_str(&format!("[64496, {bad}]")).unwrap();
+        let stub = Stub::start([]).await;
+        stub.sequence("/asn/9009", [Route::ok(asn.to_string()), Route::ok(asn.to_string())]);
+        let client = stub.client().no_cache().retries(1).build().expect("build");
+
+        let err = client.lookup_asn(9009).await.expect_err(bad);
+
+        assert_eq!(err.kind(), ErrorKind::ServerError, "{bad}: {err}");
+        assert_eq!(err.status(), Some(200), "{bad}: the status");
+        assert_eq!(stub.count(), 2, "{bad}: retried like an outage");
+    }
+}
+
 fn capped_body(ip: &str) -> String {
     let mut body = answer_value(ip);
     body["cap_reached"] = serde_json::json!(true);
