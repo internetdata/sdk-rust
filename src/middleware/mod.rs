@@ -256,8 +256,8 @@ pub struct Core {
 }
 
 impl Core {
-    /// Refuses a condition that constrains nothing, and builds a client when
-    /// none was passed.
+    /// Refuses a condition that constrains nothing or holds a NaN, and builds a
+    /// client when none was passed.
     pub fn new(options: Options) -> Result<Self, Error> {
         if let Some(condition) = &options.block_condition {
             condition::validate(condition).map_err(|e| Error::Config(e.to_string()))?;

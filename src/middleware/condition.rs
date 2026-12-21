@@ -312,14 +312,32 @@ fn collect_missing(condition: &Condition, served: &Json, prefix: &str, missing: 
     }
 }
 
-/// Refuses a condition that constrains nothing.
+/// Whether a term can ever hold: a NaN bound or a non-finite number is equal to nothing.
+fn comparable(value: &Value) -> bool {
+    match value {
+        Value::Number(n) => n.is_finite(),
+        Value::Bound(b) => [b.gte, b.gt, b.lte, b.lt].into_iter().flatten().all(|n| !n.is_nan()),
+        Value::AnyOf(entries) => entries.iter().all(comparable),
+        Value::Nested(nested) => nested.0.values().all(comparable),
+        _ => true,
+    }
+}
+
+/// Refuses a condition that constrains nothing, or holds a term that can never hold.
 ///
 /// Ignoring `false` means `{"is_vpn": false}` and `{}` have no terms left to
 /// satisfy, so they would match every answer and block all traffic. Nobody
 /// writes that on purpose, and failing when the middleware is built beats
-/// discovering it in production.
+/// discovering it in production. A NaN bound is the opposite mistake: it can
+/// never hold, so the middleware would build and block nobody.
 pub(crate) fn validate(conditions: &[Condition]) -> Result<(), ConditionError> {
     for one in conditions {
+        if let Some(member) = one.0.iter().find(|(_, value)| !comparable(value)).map(|(m, _)| m) {
+            return Err(ConditionError(format!(
+                "block condition term {member:?} holds a NaN or a non-finite number, which can \
+                 never hold, so the middleware would never block"
+            )));
+        }
         if one.0.values().map(constraints).sum::<usize>() == 0 {
             return Err(ConditionError(format!(
                 "block condition {one:?} constrains nothing, which would block every request; \

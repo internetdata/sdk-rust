@@ -161,6 +161,46 @@ fn corpus_refuses_a_condition_that_constrains_nothing() {
     }
 }
 
+/// A bound or a number that is NaN equals nothing, so a block condition holding one never
+/// fires: it is refused when the middleware is built, wherever the term sits.
+#[test]
+fn a_block_condition_holding_a_nan_is_refused_when_it_is_built() {
+    let hits = |bound: Bound| Condition::from([("resproxy", Condition::from([("hits", bound)]))]);
+    let number = |bound: Bound| Condition::from([("asn", Condition::from([("asn", bound)]))]);
+    let refused = [
+        ("a NaN gte", hits(Bound::gte(f64::NAN))),
+        ("a NaN lt", hits(Bound::lt(f64::NAN))),
+        ("a NaN gt on an AS number", number(Bound::gt(f64::NAN))),
+        ("a NaN lte on an AS number", number(Bound::lte(f64::NAN))),
+        ("a NaN beside a number", hits(Bound::gte(5.0).and_lte(f64::NAN))),
+        ("a NaN number term", Condition::from([("country", f64::NAN)])),
+        ("an infinite number term", Condition::from([("country", f64::INFINITY)])),
+        ("a NaN inside an any-of", Condition::from([("country", vec![1.0, f64::NAN])])),
+        (
+            "a NaN bound inside an any-of",
+            Condition::from([("resproxy", vec![Bound::gte(1.0), Bound::gt(f64::NAN)])]),
+        ),
+    ];
+    for (what, condition) in refused {
+        let Err(error) = Core::new(Options::new().block_condition(vec![condition])) else {
+            panic!("{what}: built");
+        };
+        assert!(error.to_string().contains("NaN"), "{what}: {error}");
+    }
+    // One in a list of conditions refuses the list.
+    let listed = vec![Condition::from([("is_vpn", true)]), hits(Bound::gte(f64::NAN))];
+    assert!(Core::new(Options::new().block_condition(listed)).is_err());
+
+    // An infinite bound compares, and a finite policy builds.
+    let built = Core::new(Options::new().block_condition(vec![
+        hits(Bound::gt(f64::NEG_INFINITY).and_lt(f64::INFINITY)),
+        number(Bound::gte(64512.0)),
+        Condition::from([("country", vec!["US", "CA"])]),
+        Condition::from([("is_vpn", true)]),
+    ]));
+    assert!(built.is_ok(), "{:?}", built.err());
+}
+
 #[tokio::test]
 async fn enriches_without_blocking_when_no_condition_is_configured() {
     let stub = Stub::start([answer(PUBLIC_IP, json!({ "is_vpn": true }))]).await;
