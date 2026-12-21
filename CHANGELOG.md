@@ -2,6 +2,16 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.2.2 are described by their release commits.
 
+## 4.6.1 - 2026-12-21
+
+### Fixes
+
+- Middleware: a NaN bound is refused when it is built ([`b8659b3`](https://github.com/internetdata/sdk-rust/commit/b8659b3ebba8086dac92fd64753ef37b1858f9c2))
+- Test corpus: six more crawler terms ([`9cd3d67`](https://github.com/internetdata/sdk-rust/commit/9cd3d67c84cb262b2be4edbb3506146e92ea4a34))
+- Middleware: allow_bots sends the User-Agent of 6 more named crawlers ([`c3fdd6d`](https://github.com/internetdata/sdk-rust/commit/c3fdd6da9f9a92ba9b582cd4fd1faa1f5aaa0966))
+- Test corpus: six more crawler terms ([`926ee72`](https://github.com/internetdata/sdk-rust/commit/926ee72fd5a26db0ad3543a2e1ee44fe1206fc3e))
+- Middleware: allow_bots sends the User-Agent of 6 more named crawlers ([`6164957`](https://github.com/internetdata/sdk-rust/commit/6164957235815db4b6d59e9ff6fabefb62a3486c))
+
 ## 4.6.0 - 2026-12-19
 
 ### Fixes
