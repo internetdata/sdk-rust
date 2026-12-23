@@ -283,7 +283,9 @@ pub(crate) fn matches(conditions: &[Condition], answer: &Json) -> bool {
 /// fire. An empty object is a real answer, meaning the flag above it is false,
 /// so nothing inside one is reported: `vpn` present but `{}` is not a plan gap.
 /// A populated object carries every member the plan includes, so a member
-/// missing there is one.
+/// missing there is one. A number, a string or a flag holds no members, so a
+/// nested condition over one can never match, and each of its terms is reported
+/// by its path too.
 pub(crate) fn missing_members(conditions: &[Condition], answer: &Json) -> Vec<String> {
     let mut missing: Vec<String> = Vec::new();
     for one in conditions {
@@ -304,11 +306,12 @@ fn collect_missing(condition: &Condition, served: &Json, prefix: &str, missing: 
             }
             continue;
         };
-        if let (Value::Nested(nested), Some(object)) = (want, got.as_object()) {
-            if !object.is_empty() {
-                collect_missing(nested, got, &format!("{path}."), missing);
-            }
+        let Value::Nested(nested) = want else { continue };
+        // A served list is never missing, and an object served empty is a real answer.
+        if got.is_array() || got.as_object().is_some_and(serde_json::Map::is_empty) {
+            continue;
         }
+        collect_missing(nested, got, &format!("{path}."), missing);
     }
 }
 
@@ -323,19 +326,51 @@ fn comparable(value: &Value) -> bool {
     }
 }
 
-/// Refuses a condition that constrains nothing, or holds a term that can never hold.
+/// The path of the first member whose value is a nested condition on nothing but
+/// bound operators, `{gte: 5}` written by hand. No answer holds a member of those
+/// names, so it could never match.
+fn plain_bound(condition: &Condition, prefix: &str) -> Option<String> {
+    condition
+        .0
+        .iter()
+        .find_map(|(member, value)| plain_bound_in(value, &format!("{prefix}{member}")))
+}
+
+fn plain_bound_in(value: &Value, path: &str) -> Option<String> {
+    match value {
+        Value::Nested(nested)
+            if !nested.0.is_empty()
+                && nested.0.keys().all(|k| BOUND_KEYS.contains(&k.as_str())) =>
+        {
+            Some(path.to_owned())
+        }
+        Value::Nested(nested) => plain_bound(nested, &format!("{path}.")),
+        Value::AnyOf(entries) => entries.iter().find_map(|entry| plain_bound_in(entry, path)),
+        _ => None,
+    }
+}
+
+/// Refuses a condition that constrains nothing, holds a term that can never hold,
+/// or writes a bound as a nested condition.
 ///
 /// Ignoring `false` means `{"is_vpn": false}` and `{}` have no terms left to
 /// satisfy, so they would match every answer and block all traffic. Nobody
 /// writes that on purpose, and failing when the middleware is built beats
-/// discovering it in production. A NaN bound is the opposite mistake: it can
-/// never hold, so the middleware would build and block nobody.
+/// discovering it in production. A NaN bound and a bound written as a nested
+/// condition are the opposite mistake: neither can ever hold, so the middleware
+/// would build and block nobody.
 pub(crate) fn validate(conditions: &[Condition]) -> Result<(), ConditionError> {
     for one in conditions {
         if let Some(member) = one.0.iter().find(|(_, value)| !comparable(value)).map(|(m, _)| m) {
             return Err(ConditionError(format!(
                 "block condition term {member:?} holds a NaN or a non-finite number, which can \
                  never hold, so the middleware would never block"
+            )));
+        }
+        if let Some(path) = plain_bound(one, "") {
+            return Err(ConditionError(format!(
+                "block condition term {path:?} writes a bound as a nested Condition, which no \
+                 answer can match; build it with Bound, as in Bound::gte(5.0)"
             )));
         }
         if one.0.values().map(constraints).sum::<usize>() == 0 {

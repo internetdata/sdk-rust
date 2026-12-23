@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 use internetdata::ErrorKind;
 use internetdata::middleware::{
     Bound, Condition, ConditionError, Core, IpSelector, OnMissingField, Options, RequestView,
-    from_json, header, xff,
+    Value, from_json, header, xff,
 };
 use serde_json::json;
 use support::{Route, Stub, answer_value, corpus};
@@ -888,6 +888,106 @@ async fn each_member_the_plan_does_not_serve_is_named_once() {
     assert_eq!(gaps.len(), 2, "{seen:?}");
     assert!(gaps[0].contains("names is_hosting,"), "{seen:?}");
     assert!(gaps[1].contains("names is_vpn,"), "{seen:?}");
+}
+
+/// A bound written by hand as a nested condition reads as a condition on a member
+/// named `gte`, which no answer holds: it built, never blocked and warned
+/// nothing.
+#[tokio::test]
+async fn a_bound_written_as_a_nested_condition_is_refused_when_it_is_built() {
+    let stub = Stub::start([answer(PUBLIC_IP, json!({}))]).await;
+    let asn = |written: Condition| Condition::from([("asn", Condition::from([("asn", written)]))]);
+    let written = [
+        Condition::from([("gte", 5)]),
+        Condition::from([("gt", 5)]),
+        Condition::from([("lte", 5)]),
+        Condition::from([("lt", 5)]),
+        Condition::from([("gte", 1), ("lt", 100)]),
+    ];
+    for bound in written {
+        let client = stub.client().no_cache().retries(0).build().expect("build");
+        let options = Options::new().client(client).block_condition(vec![asn(bound.clone())]);
+        let Err(refused) = Core::new(options) else {
+            let core =
+                serving(&stub, Options::new().block_condition(vec![asn(bound.clone())])).await;
+            let found = Req::from(PUBLIC_IP).evaluate(&core).await.expect("evaluate");
+            panic!("{bound:?}: built, and blocked a public peer: {}", found.blocked);
+        };
+        let refused = refused.to_string();
+        assert!(refused.contains("\"asn.asn\""), "{refused}");
+        assert!(refused.contains("Bound::gte"), "{refused}");
+    }
+
+    // One alternative of an any-of, in a second condition of the list, is walked too.
+    let port = vec![Value::from(80), Value::from(Condition::from([("gte", 8000)]))];
+    let listed = vec![
+        Condition::from([("is_vpn", true)]),
+        Condition::from([("web", Condition::from([("port", port)]))]),
+    ];
+    let Err(refused) = Core::new(Options::new().block_condition(listed)) else {
+        panic!("a bound inside an any-of: built");
+    };
+    assert!(refused.to_string().contains("\"web.port\""), "{refused}");
+
+    // The Bound the message points at matches what the nested condition never did.
+    let core = serving(
+        &stub,
+        Options::new().block_condition(vec![Condition::from([(
+            "asn",
+            Condition::from([("asn", Bound::gte(5.0))]),
+        )])]),
+    )
+    .await;
+    assert!(Req::from(PUBLIC_IP).evaluate(&core).await.expect("evaluate").blocked);
+}
+
+/// A number, a string or a flag holds no members, so a nested condition over one
+/// can never match: its terms are reported by their paths, as a member the plan
+/// does not serve is.
+#[tokio::test]
+async fn a_nested_condition_over_a_number_string_or_flag_is_reported_by_its_path() {
+    let stub = Stub::start([answer(PUBLIC_IP, json!({}))]).await;
+    let nested = [
+        ("asn.asn.foo", json!({ "asn": { "asn": { "foo": 5 } } })),
+        ("ip.foo", json!({ "ip": { "foo": "x" } })),
+        ("is_tor.provider", json!({ "is_tor": { "provider": "nordvpn" } })),
+    ];
+    for (path, written) in nested {
+        let condition = from_json(&written).expect("a readable condition");
+        let (seen, warn) = warnings();
+        let core =
+            serving(&stub, Options::new().block_condition(condition.clone()).on_warn(warn)).await;
+        for _ in 0..2 {
+            let found = Req::from(PUBLIC_IP).evaluate(&core).await.expect("evaluate");
+            assert!(!found.blocked, "{path}");
+        }
+        let seen = seen.lock().unwrap().clone();
+        assert_eq!(seen.len(), 1, "{path}: {seen:?}");
+        assert!(seen[0].contains(&format!("names {path},")), "{path}: {}", seen[0]);
+
+        let strict = serving(
+            &stub,
+            Options::new().block_condition(condition).on_missing_field(OnMissingField::Fail),
+        )
+        .await;
+        assert!(Req::from(PUBLIC_IP).evaluate(&strict).await.is_err(), "{path}");
+    }
+}
+
+/// A `Bound` holding no limit constrains nothing, so beside another term it is
+/// ignored, as a `false` is.
+#[tokio::test]
+async fn an_empty_bound_beside_another_term_is_ignored() {
+    let stub = Stub::start([answer(PUBLIC_IP, json!({ "is_hosting": true }))]).await;
+    let empty = Condition::from([("asn", Bound::default())]);
+    let (seen, warn) = warnings();
+    let condition = Condition::new().with("is_hosting", true).with("asn", empty.clone());
+    let core = serving(&stub, Options::new().block_condition(vec![condition]).on_warn(warn)).await;
+
+    assert!(Req::from(PUBLIC_IP).evaluate(&core).await.expect("evaluate").blocked);
+    assert!(seen.lock().unwrap().is_empty());
+    let alone = vec![Condition::from([("asn", empty)])];
+    assert!(Core::new(Options::new().block_condition(alone)).is_err());
 }
 
 #[tokio::test]
