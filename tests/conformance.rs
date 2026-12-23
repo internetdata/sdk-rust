@@ -187,6 +187,41 @@ async fn an_ipv4_mapped_address_is_the_ipv4_address_it_carries() {
     }
 }
 
+// A link-local peer arrives with its zone, and the API refuses one sent to it.
+#[tokio::test]
+async fn a_zoned_bogon_is_answered_locally_under_the_text_passed() {
+    let zoned = ["fe80::1%eth0", "::1%lo", "fe80::1%12", "::ffff:10.0.0.1%eth0"];
+    let stub = Stub::start([]).await;
+    let client = stub.client().build().expect("build");
+
+    for ip in zoned {
+        let result = client.lookup(ip).await.unwrap_or_else(|e| panic!("{ip}: {e}"));
+        assert!(result.is_bogon, "{ip}");
+        assert_eq!(result.ip, ip);
+    }
+    let got = client.lookup_batch(zoned, BatchOptions::new()).await;
+
+    assert_eq!(got.keys().collect::<Vec<_>>(), zoned);
+    for (ip, answer) in &got {
+        let answer = answer.as_ref().unwrap_or_else(|e| panic!("{ip}: {e}"));
+        assert!(answer.is_bogon, "{ip}");
+        assert_eq!(&answer.ip, ip);
+    }
+    assert_eq!(stub.count(), 0, "a bogon is answered with no request");
+}
+
+#[tokio::test]
+async fn a_zoned_public_address_is_sent_as_passed() {
+    const ZONED: &str = "2606:4700:4700::1111%eth0";
+    let stub = Stub::start(Stub::ok_routes(&[ZONED])).await;
+    let client = stub.client().build().expect("build");
+
+    let result = client.lookup(ZONED).await.unwrap_or_else(|e| panic!("{ZONED}: {e}"));
+
+    assert!(!result.is_bogon);
+    assert_eq!(stub.calls(), [format!("/{ZONED}")]);
+}
+
 /// The corpus answer with the address filled in, member for member: a flag or a
 /// detail object left absent, or a member read as some other value, differs.
 #[tokio::test]

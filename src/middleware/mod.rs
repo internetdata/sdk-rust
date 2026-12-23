@@ -25,6 +25,7 @@ use serde_json::Value as Json;
 pub use condition::{Bound, Condition, ConditionError, Conditions, Value, from_json};
 pub use selectors::{IpSelector, RequestView, framework_ip, header, xff};
 
+use crate::bogon::without_zone;
 use crate::{Client, Error, ErrorKind, LookupOptions, Verdict, is_bogon};
 
 /// Defaults set for a request path rather than for a script: failing open
@@ -322,11 +323,13 @@ impl Core {
         }
         if is_bogon(&ip) {
             // Expected in local development. Anywhere else it means a proxy
-            // sits in front and its own address is what reached us.
+            // sits in front and its own address is what reached us. The zone
+            // is left out: any text may follow its `%`, a visitor's included.
             self.warn(&format!(
-                "resolved the client address as {ip}, which is not a public address. If this \
+                "resolved the client address as {}, which is not a public address. If this \
                  application runs behind a proxy or load balancer, configure its trusted-proxy \
-                 setting or pass an ip_selector that reads your edge's header."
+                 setting or pass an ip_selector that reads your edge's header.",
+                without_zone(&ip)
             ));
         }
 

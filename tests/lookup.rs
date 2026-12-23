@@ -980,7 +980,8 @@ async fn a_lookup_refuses_what_is_not_an_ip_address_before_sending_it() {
     let stub = Stub::start([]).await;
     let client = stub.client().retries(2).build().expect("build");
 
-    for input in ["AS15169", "15169", "example.com", "", " 1.1.1.1", "1.1.1.1/32", "fe80::1%eth0"] {
+    for input in ["AS15169", "15169", "example.com", "", " 1.1.1.1", "1.1.1.1/32", "10.0.0.1%eth0"]
+    {
         let err = client.lookup(input).await.expect_err(input);
         assert_eq!(err.kind(), ErrorKind::BadRequest, "{input:?}: {err}");
         assert!(!err.retryable(), "{input:?}: retrying cannot make it an address");

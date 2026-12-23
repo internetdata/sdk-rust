@@ -806,6 +806,26 @@ async fn a_private_client_address_warns_once_and_never_reaches_the_network() {
     assert!(seen[0].contains("not a public address"));
 }
 
+// Any text may follow a zone's `%`, and a visitor can write the header it is in.
+#[tokio::test]
+async fn corpus_the_warning_of_a_zoned_address_leaves_its_zone_out() {
+    let case = corpus::load().middleware.bogon_warning;
+    let stub = Stub::start([]).await;
+    let (seen, warn) = warnings();
+    let core =
+        serving(&stub, Options::new().ip_selector(header("X-Client-IP")).on_warn(warn)).await;
+
+    let request = Req::nowhere().with("X-Client-IP", &case.zoned.ip);
+    let found = request.evaluate(&core).await.expect("evaluate");
+
+    assert_eq!(found.ip.as_deref(), Some(case.zoned.ip.as_str()), "the request keeps the text");
+    let seen = seen.lock().unwrap();
+    let named = format!("as {}, which is not a public address", case.zoned.names);
+    assert!(seen.first().is_some_and(|warning| warning.contains(&named)), "{seen:?}");
+    assert!(!seen[0].contains('%') && !seen[0].contains("forged"), "{:?}", seen[0]);
+    assert!(!seen[0].chars().any(char::is_control), "{:?}", seen[0]);
+}
+
 #[tokio::test]
 async fn a_missing_member_warns_once_or_fails_on_request() {
     let stub = Stub::start([answer(PUBLIC_IP, json!({ "is_vpn": true }))]).await;

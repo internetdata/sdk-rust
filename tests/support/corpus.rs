@@ -534,6 +534,25 @@ pub struct Middleware {
     pub conditions: Vec<ConditionCase>,
     #[serde(rename = "invalidConditions")]
     pub invalid_conditions: Vec<InvalidConditionCase>,
+    #[serde(rename = "bogonWarning")]
+    pub bogon_warning: BogonWarningCase,
+}
+
+/// Client addresses that are not public, all served to one middleware, and how
+/// many warnings come of them; then a zoned one, and what its warning names.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BogonWarningCase {
+    pub why: String,
+    pub ips: Vec<String>,
+    pub warnings: usize,
+    pub zoned: ZonedCase,
+}
+
+#[derive(Deserialize)]
+pub struct ZonedCase {
+    pub ip: String,
+    pub names: String,
 }
 
 /// A lookup answered `cap_reached: true`, which a middleware treats as a failed one.

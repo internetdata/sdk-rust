@@ -9,7 +9,7 @@ use indexmap::IndexMap;
 use moka::future::Cache;
 use serde::Deserialize;
 
-use crate::bogon::{bogon_lookup, is_bogon, unmapped};
+use crate::bogon::{bogon_lookup, is_bogon, unmapped, without_zone};
 use crate::database::DatabaseApi;
 use crate::entitlement::Entitlement;
 use crate::error::{CappedAnswer, Error, ErrorKind};
@@ -98,7 +98,9 @@ impl Client {
     /// while a request for their address is in flight, a batch's included, await
     /// that request rather than sending their own. An IPv4-mapped address
     /// (`::ffff:8.8.8.8`) is the IPv4 address it carries: judged, sent and cached
-    /// as that, so the answer names `8.8.8.8`.
+    /// as that, so the answer names `8.8.8.8`. A bogon with an IPv6 zone
+    /// (`fe80::1%eth0`, a link-local peer) is answered locally too, naming the
+    /// text as passed.
     ///
     /// Anything but an IP address is refused as a bad request before it is sent:
     /// the API answers an AS or a domain at the same path, in a shape this call
@@ -130,7 +132,7 @@ impl Client {
     async fn lookup_answer(&self, ip: &str, opts: LookupOptions) -> Result<Lookup, Error> {
         let timeout = self.call_timeout(opts.timeout)?;
         let retries = opts.retries.unwrap_or(self.0.retries);
-        if ip.parse::<IpAddr>().is_err() {
+        if without_zone(ip).parse::<IpAddr>().is_err() {
             return Err(Error::Config(format!(
                 "'{ip}' is not an IP address: look up an AS with lookup_asn, and a domain with \
                  lookup_domain"
