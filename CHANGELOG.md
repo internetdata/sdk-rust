@@ -2,6 +2,20 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.2.2 are described by their release commits.
 
+## 4.6.2 - 2026-12-23
+
+### Fixes
+
+- Spec 2026.12.22.2: a spent quota, and is_tor as any Tor node ([`26ee4b2`](https://github.com/internetdata/sdk-rust/commit/26ee4b292f79fe4ddb55d7f94adba90489e2c0b9))
+- Middleware: refuse a bound written as a nested condition ([`b8357dd`](https://github.com/internetdata/sdk-rust/commit/b8357dde6cd25646463bcd081f5cc49735dfd2fa))
+- Middleware: remember a crawler's agent for a public address only ([`56795ec`](https://github.com/internetdata/sdk-rust/commit/56795ecd13f81ffd57195f4938ee5d063f432231))
+- Middleware: warn of a non-public client address once, whatever the address ([`8397985`](https://github.com/internetdata/sdk-rust/commit/839798538558ec5da00f68d07a013f3cdf34ab8f))
+- Cache: one entry for every spelling of an IPv6 address ([`8b4080e`](https://github.com/internetdata/sdk-rust/commit/8b4080efdf3422f57526e8eb3b8ac456d5a0d1bc))
+- Answer a zoned bogon such as fe80::1%eth0 locally ([`869bffc`](https://github.com/internetdata/sdk-rust/commit/869bffca0169ec728b641822ab75343b9f4c1d94))
+- Middleware: allow_bots sends the User-Agent of 14 more named crawlers ([`fbcdf26`](https://github.com/internetdata/sdk-rust/commit/fbcdf261bbc2ba59b28e37c3de19e786d4726654))
+- Spec 2026.12.22: the 429 for keyless lookups, and how sure a confidence is ([`8a45dfd`](https://github.com/internetdata/sdk-rust/commit/8a45dfd0f6eedc071f2ebdae813b697c751599f2))
+- Middleware: allow_bots sends the User-Agent of Klaviyo's crawler ([`9caf2e3`](https://github.com/internetdata/sdk-rust/commit/9caf2e38f8e07a69f2fc6304bcdae4ea71ce9cc0))
+
 ## 4.6.1 - 2026-12-21
 
 ### Fixes
