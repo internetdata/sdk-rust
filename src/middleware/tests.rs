@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 use super::{
     AGENTS_ADDRESSES, AGENTS_TTL, Agents, Core, Options, QUOTA_LOG_GAP, RequestView, Throttle,
 };
+use crate::Client;
 
 #[test]
 fn an_address_is_remembered_for_an_hour_from_its_first_agent() {
@@ -41,6 +42,31 @@ async fn private_addresses_without_end_are_warned_of_once_and_remembered_once() 
 
     assert_eq!(*said.lock().unwrap(), 1);
     assert_eq!(core.warned.lock().unwrap().len(), 1);
+}
+
+/// Only a public address takes room among the addresses whose agents are
+/// remembered: a bogon's agent is never sent, and no other text a visitor writes
+/// is an address a lookup answers.
+#[tokio::test]
+async fn text_that_is_no_public_address_takes_no_room_for_its_agent() {
+    // Nothing listens there, for the zoned addresses that are sent.
+    let client =
+        Client::builder().base_url("http://127.0.0.1:9").retries(0).build().expect("build");
+    let options = Options::new().client(client).allow_bots(true).on_warn(Arc::new(|_: &str| {}));
+    let core = Core::new(options).expect("core");
+
+    for ip in ["10.0.0.1", "fe80::1%eth0"] {
+        classify(&core, ip).await;
+    }
+    for n in 0..2_000 {
+        let long = format!("{n:0>8192}");
+        let ip = if n % 2 == 0 { format!("2606:4700:4700::1111%{long}") } else { long };
+        classify(&core, &ip).await;
+    }
+
+    let seen = &core.agents.as_ref().expect("allow_bots").seen;
+    seen.run_pending_tasks().await;
+    assert_eq!(seen.entry_count(), 0);
 }
 
 #[test]
