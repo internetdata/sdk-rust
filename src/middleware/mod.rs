@@ -129,9 +129,10 @@ pub struct Options {
     pub on_warn: Option<Warn>,
 
     /// Where the error-level message goes when a lookup raises `quota_exceeded`:
-    /// the key's organization has spent its quota (the API's `429`, or an
-    /// answer that is capped), so the request went on without an answer.
-    /// Said at most once a minute per middleware. Defaults to `eprintln!`.
+    /// a spent quota, the organization's or with no key the address's own (the
+    /// API's `429`, or an answer that is capped), so the request went on without
+    /// an answer. Said at most once a minute per middleware. Defaults to
+    /// `eprintln!`.
     pub on_error: Option<Warn>,
 }
 

@@ -230,7 +230,7 @@ match client.lookup("146.70.116.130").await {
 
 `kind()` is one of `BadRequest`, `Unauthorized`, `Forbidden`, `RateLimited`, `QuotaExceeded`, `ServerError`, `Network` or `Io`, the last of which is a database transfer that could not be written or that ended early. `message()` carries the API's own reason, such as `invalid API key` from a lookup or `NOT_LICENSED` from a database call.
 
-A spent quota is a `429` without `Retry-After`: the organization's quota is spent (or a paid key's overage cap is reached), and it lasts until the quota resets, so it is `QuotaExceeded` and never retried. A batch holds it as the value of each address in the request it stopped, and the rest of the batch is answered.
+A spent quota is a `429` without `Retry-After`: the organization's quota is spent (or a paid key's overage cap is reached), and an address using no key has its own quota too. It lasts until the quota resets, so it is `QuotaExceeded` and never retried. A batch holds it as the value of each address in the request it stopped, and the rest of the batch is answered.
 
 An answer that carries a true `cap_reached` (none does today) fails the call as `Error::Capped`, so an integration never runs on without the fields it was built on: `kind()` is `QuotaExceeded`, `status()` is 200 and `retryable()` is false. `capped()` returns the answer as the call's own type, `lookup()` for an address (`lookup`, `my_ip` and each entry of a batch), `asn()` for `lookup_asn` and `domain()` for `lookup_domain`. No setting turns it off. A batch holds it as that address's value. A private address never raises it, and a capped answer is cached for a minute at most, raising each time.
 

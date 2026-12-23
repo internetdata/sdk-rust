@@ -153,11 +153,11 @@ impl From<std::io::Error> for Error {
 /// [`ErrorKind::RateLimited`] and [`ErrorKind::QuotaExceeded`] both arrive as
 /// HTTP 429 and are NOT the same thing. A rate limit is the API protecting
 /// itself, or a burst of free lookups, carries `Retry-After`, and retrying
-/// works. A spent allowance carries no such header, and retrying will not help:
-/// a key's organization has used its quota, or a paid plan's overage cap, until
-/// it resets or the organization turns on overage or raises the cap; with no
-/// key, the address's lookups for the UTC day are used until 00:00 UTC, and a
-/// free key answers. The header is the only thing that distinguishes them.
+/// works. A spent quota carries no such header, and retrying will not help: a
+/// key's organization has used its quota, or a paid plan's overage cap, until it
+/// resets or the organization turns on overage or raises the cap; with no key,
+/// the address has used its own quota, and a free key answers. The header is the
+/// only thing that distinguishes them.
 ///
 /// [`ErrorKind::QuotaExceeded`] is also what [`Error::Capped`] is, an answer
 /// carrying a true `cap_reached` (none does today), which arrives as HTTP 200.

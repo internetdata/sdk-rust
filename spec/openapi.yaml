@@ -13,7 +13,7 @@ info:
     email: support@internetdata.io
     url: https://internetdata.io
   termsOfService: https://internetdata.io/terms
-  version: 2026.12.22
+  version: 2026.12.22.2
 servers:
   - url: https://internetdata.io
 tags:
@@ -1655,13 +1655,13 @@ paths:
             A rate limit with `Retry-After`: this API protecting itself, or a burst of free lookups.
             Without
 
-            it, a spent allowance: the key's organization has used its quota, or a paid plan's
-            overage cap,
+            it, a spent quota: the key's organization has used its quota, or a paid plan's overage
+            cap,
 
             until it resets or the organization turns on overage or raises the cap in Billing; with
             no key, the
 
-            address's lookups for the UTC day are used until 00:00 UTC, and a free key answers.
+            address has used its own quota, and a free key answers.
           content:
             application/json:
               schema:
@@ -1688,15 +1688,15 @@ paths:
                       this organization's quota is used; turn on overage, or raise its cap, in
                       Billing to keep answering: https://app.internetdata.io/billing/plan
                 e5:
-                  summary: No key, past its address's lookups for the UTC day, without Retry-After
+                  summary: No key, past its address's quota, without Retry-After
                   value:
                     error: >-
-                      lookups without an API key from this address are used up until 00:00 UTC; a
-                      free key answers on:
+                      this address's quota without an API key is used until it resets; a free key
+                      answers on:
                       https://app.internetdata.io/auth/signup?utm_source=api&utm_medium=referral&utm_campaign=keyless-limit
           headers:
             Retry-After:
-              description: Seconds until a rate limit lets the request through; absent on a spent allowance.
+              description: Seconds until a rate limit lets the request through; absent on a spent quota.
               required: false
               schema:
                 type: integer
@@ -1822,13 +1822,13 @@ paths:
             A rate limit with `Retry-After`: this API protecting itself, or a burst of free lookups.
             Without
 
-            it, a spent allowance: the key's organization has used its quota, or a paid plan's
-            overage cap,
+            it, a spent quota: the key's organization has used its quota, or a paid plan's overage
+            cap,
 
             until it resets or the organization turns on overage or raises the cap in Billing; with
             no key, the
 
-            address's lookups for the UTC day are used until 00:00 UTC, and a free key answers.
+            address has used its own quota, and a free key answers.
           content:
             application/json:
               schema:
@@ -1855,15 +1855,15 @@ paths:
                       this organization's quota is used; turn on overage, or raise its cap, in
                       Billing to keep answering: https://app.internetdata.io/billing/plan
                 e5:
-                  summary: No key, past its address's lookups for the UTC day, without Retry-After
+                  summary: No key, past its address's quota, without Retry-After
                   value:
                     error: >-
-                      lookups without an API key from this address are used up until 00:00 UTC; a
-                      free key answers on:
+                      this address's quota without an API key is used until it resets; a free key
+                      answers on:
                       https://app.internetdata.io/auth/signup?utm_source=api&utm_medium=referral&utm_campaign=keyless-limit
           headers:
             Retry-After:
-              description: Seconds until a rate limit lets the request through; absent on a spent allowance.
+              description: Seconds until a rate limit lets the request through; absent on a spent quota.
               required: false
               schema:
                 type: integer
@@ -2079,13 +2079,13 @@ paths:
             A rate limit with `Retry-After`: this API protecting itself, or a burst of free lookups.
             Without
 
-            it, a spent allowance: the key's organization has used its quota, or a paid plan's
-            overage cap,
+            it, a spent quota: the key's organization has used its quota, or a paid plan's overage
+            cap,
 
             until it resets or the organization turns on overage or raises the cap in Billing; with
             no key, the
 
-            address's lookups for the UTC day are used until 00:00 UTC, and a free key answers.
+            address has used its own quota, and a free key answers.
           content:
             application/json:
               schema:
@@ -2112,15 +2112,15 @@ paths:
                       this organization's quota is used; turn on overage, or raise its cap, in
                       Billing to keep answering: https://app.internetdata.io/billing/plan
                 e5:
-                  summary: No key, past its address's lookups for the UTC day, without Retry-After
+                  summary: No key, past its address's quota, without Retry-After
                   value:
                     error: >-
-                      lookups without an API key from this address are used up until 00:00 UTC; a
-                      free key answers on:
+                      this address's quota without an API key is used until it resets; a free key
+                      answers on:
                       https://app.internetdata.io/auth/signup?utm_source=api&utm_medium=referral&utm_campaign=keyless-limit
           headers:
             Retry-After:
-              description: Seconds until a rate limit lets the request through; absent on a spent allowance.
+              description: Seconds until a rate limit lets the request through; absent on a spent quota.
               required: false
               schema:
                 type: integer
@@ -2357,13 +2357,13 @@ paths:
             A rate limit with `Retry-After`: this API protecting itself, or a burst of free lookups.
             Without
 
-            it, a spent allowance: the key's organization has used its quota, or a paid plan's
-            overage cap,
+            it, a spent quota: the key's organization has used its quota, or a paid plan's overage
+            cap,
 
             until it resets or the organization turns on overage or raises the cap in Billing; with
             no key, the
 
-            address's lookups for the UTC day are used until 00:00 UTC, and a free key answers.
+            address has used its own quota, and a free key answers.
           content:
             application/json:
               schema:
@@ -2390,15 +2390,15 @@ paths:
                       this organization's quota is used; turn on overage, or raise its cap, in
                       Billing to keep answering: https://app.internetdata.io/billing/plan
                 e5:
-                  summary: No key, past its address's lookups for the UTC day, without Retry-After
+                  summary: No key, past its address's quota, without Retry-After
                   value:
                     error: >-
-                      lookups without an API key from this address are used up until 00:00 UTC; a
-                      free key answers on:
+                      this address's quota without an API key is used until it resets; a free key
+                      answers on:
                       https://app.internetdata.io/auth/signup?utm_source=api&utm_medium=referral&utm_campaign=keyless-limit
           headers:
             Retry-After:
-              description: Seconds until a rate limit lets the request through; absent on a spent allowance.
+              description: Seconds until a rate limit lets the request through; absent on a spent quota.
               required: false
               schema:
                 type: integer
@@ -2613,15 +2613,15 @@ paths:
                           this organization's quota is used until it resets; a paid plan answers on:
                           https://app.internetdata.io/billing/plan
                 keylessDaySpent:
-                  summary: A batch of one with no key, past its address's lookups for the UTC day
+                  summary: A batch of one with no key, past its address's quota
                   value:
                     results: {}
                     errors:
                       8.8.8.8:
                         status: 429
                         error: >-
-                          lookups without an API key from this address are used up until 00:00 UTC;
-                          a free key answers on:
+                          this address's quota without an API key is used until it resets; a free
+                          key answers on:
                           https://app.internetdata.io/auth/signup?utm_source=api&utm_medium=referral&utm_campaign=keyless-limit
         '400':
           description: The body is not a batch, or holds no items or more than 1000.
@@ -2706,13 +2706,13 @@ paths:
                     error: request body too large
         '429':
           description: >
-            A rate limit refused the whole call; retry after `Retry-After`. A spent allowance
-            refuses each entry
+            A rate limit refused the whole call; retry after `Retry-After`. A spent quota refuses
+            each entry
 
             in a `200` instead.
           headers:
             Retry-After:
-              description: Seconds until a rate limit lets the request through; absent on a spent allowance.
+              description: Seconds until a rate limit lets the request through; absent on a spent quota.
               required: false
               schema:
                 type: integer
@@ -3814,7 +3814,7 @@ components:
           description: 'In VPN IP: a VPN service''s server. On a paid plan.'
         is_tor:
           type: boolean
-          description: 'In Tor IP: a Tor exit.'
+          description: 'In Tor IP: a Tor node.'
         is_relay:
           type: boolean
           description: 'In Relay IP: an anonymizing relay such as iCloud Private Relay.'
