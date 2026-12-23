@@ -102,7 +102,8 @@ impl Client {
     /// cached as its RFC 5952 text, so `2A00:1450:0:0:0:0:0:1` and `2a00:1450::1`
     /// are one cache entry and one request. A bogon with an IPv6 zone
     /// (`fe80::1%eth0`, a link-local peer) is answered locally too, naming the
-    /// text as passed.
+    /// text as passed. A public address with a zone is sent as passed, which the
+    /// API refuses as a bad request.
     ///
     /// Anything but an IP address is refused as a bad request before it is sent:
     /// the API answers an AS or a domain at the same path, in a shape this call
