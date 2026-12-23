@@ -24,6 +24,8 @@ pub struct Corpus {
     pub is_bogon: Vec<BogonCase>,
     #[serde(rename = "ipv4Mapped")]
     pub ipv4_mapped: Vec<MappedCase>,
+    #[serde(rename = "ipv6Spellings")]
+    pub ipv6_spellings: Vec<SpellingCase>,
     pub lookup: Vec<LookupCase>,
     pub batch: Vec<BatchCase>,
     pub bogons: Bogons,
@@ -86,6 +88,15 @@ pub struct BogonResponse {
     /// The detail objects a bogon carries, every one empty.
     #[serde(rename = "emptyObjects")]
     pub empty_objects: Vec<String>,
+}
+
+/// One IPv6 address and the spellings it arrives in, `carries` being its
+/// RFC 5952 text.
+#[derive(Deserialize)]
+pub struct SpellingCase {
+    pub carries: String,
+    pub ips: Vec<String>,
+    pub why: String,
 }
 
 #[derive(Deserialize)]

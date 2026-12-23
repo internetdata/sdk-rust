@@ -198,12 +198,14 @@ async fn a_verdict_the_release_lacks_comes_back_as_served() {
     assert_eq!(ua.verdict.to_string(), "throttled");
 }
 
-/// `user_agents` is keyed by each address exactly as `ips` sends it, and goes
-/// only for the addresses that carry one.
+/// `user_agents` is keyed by each address exactly as `ips` sends it, which for an
+/// IPv6 address is its canonical text, and goes only for the addresses that carry
+/// one.
 #[tokio::test]
 async fn a_batch_sends_user_agents_keyed_by_the_address_as_sent() {
     const LONG_V6: &str = "2001:4860:4801:0010:0000:0000:0000:0001";
-    let stub = Stub::start([plain(LONG_V6), plain("8.8.8.8"), plain("1.1.1.1")]).await;
+    const SENT_V6: &str = "2001:4860:4801:10::1";
+    let stub = Stub::start([plain(SENT_V6), plain("8.8.8.8"), plain("1.1.1.1")]).await;
     let client = stub.client().api_key("key").build().expect("build");
     let agents = [(LONG_V6, GOOGLEBOT), ("::ffff:8.8.8.8", "curl/8.0"), ("1.1.1.1", "")];
     let answers = client
@@ -218,8 +220,8 @@ async fn a_batch_sends_user_agents_keyed_by_the_address_as_sent() {
 
     let bodies = batch_bodies(&stub);
     assert_eq!(bodies.len(), 1);
-    assert_eq!(bodies[0]["ips"], json!([LONG_V6, "8.8.8.8", "1.1.1.1"]));
-    assert_eq!(bodies[0]["user_agents"], json!({ LONG_V6: GOOGLEBOT, "8.8.8.8": "curl/8.0" }));
+    assert_eq!(bodies[0]["ips"], json!([SENT_V6, "8.8.8.8", "1.1.1.1"]));
+    assert_eq!(bodies[0]["user_agents"], json!({ SENT_V6: GOOGLEBOT, "8.8.8.8": "curl/8.0" }));
 }
 
 #[tokio::test]

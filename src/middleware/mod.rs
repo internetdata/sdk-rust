@@ -25,7 +25,7 @@ use serde_json::Value as Json;
 pub use condition::{Bound, Condition, ConditionError, Conditions, Value, from_json};
 pub use selectors::{IpSelector, RequestView, framework_ip, header, xff};
 
-use crate::bogon::without_zone;
+use crate::bogon::{canonical, without_zone};
 use crate::{Client, Error, ErrorKind, LookupOptions, Verdict, is_bogon};
 
 /// Defaults set for a request path rather than for a script: failing open
@@ -530,9 +530,11 @@ impl Agents {
     }
 
     /// What this request's agent comes to, or `None` when it names no crawler.
+    /// An address is held under the text the client sends it as, so every
+    /// spelling of one shares its bound.
     async fn claim(&self, ip: &str, header: Option<&str>) -> Option<Claim> {
         let agent = header.map(str::trim).filter(|agent| names_crawler(agent))?;
-        let known = self.seen.get_with(ip.to_owned(), async { Arc::default() }).await;
+        let known = self.seen.get_with(canonical(ip).into_owned(), async { Arc::default() }).await;
         let mut known = known.lock().unwrap_or_else(PoisonError::into_inner);
         let hash = self.hasher.hash_one(agent);
         if known.contains(&hash) {

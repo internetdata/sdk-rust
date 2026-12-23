@@ -43,13 +43,18 @@ pub(crate) fn without_zone(ip: &str) -> &str {
     }
 }
 
-/// The IPv4 address an IPv4-mapped IPv6 address carries, dotted, and any other
-/// string as given: what a lookup sends and caches.
-pub(crate) fn unmapped(ip: &str) -> Cow<'_, str> {
+/// What a lookup judges, sends and caches an address as, so that every spelling
+/// of one address is one cache entry and one request: the IPv4 address an
+/// IPv4-mapped IPv6 address carries, dotted; any other IPv6 address in RFC 5952
+/// text (lowercase, no leading zeros, the first longest run of zero groups as
+/// `::`); and any other string as given, a zoned one included. A bogon keeps the
+/// text it is answered with.
+pub(crate) fn canonical(ip: &str) -> Cow<'_, str> {
     match IpAddr::from_str(ip) {
         Ok(IpAddr::V6(v6)) => match v6.to_ipv4_mapped() {
             Some(v4) => Cow::Owned(v4.to_string()),
-            None => Cow::Borrowed(ip),
+            None if is_bogon(ip) => Cow::Borrowed(ip),
+            None => Cow::Owned(v6.to_string()),
         },
         _ => Cow::Borrowed(ip),
     }

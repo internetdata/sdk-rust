@@ -246,6 +246,68 @@ async fn one_address_is_looked_up_with_at_most_four_crawler_agents_and_none_pass
     assert_eq!(agents_in_order(&stub).last(), Some(&Some(crawler(5))));
 }
 
+/// Every path answers a verified bot, whatever agent it carries, so the origin's
+/// requests say which agents reached it.
+fn verified_bot_for(ips: impl IntoIterator<Item = String>) -> Vec<(String, Route)> {
+    ips.into_iter()
+        .map(|ip| {
+            let mut body = answer_value(&ip);
+            body["is_bot"] = json!(true);
+            body["bot"] = json!({ "verified": true });
+            body["user_agent"] =
+                json!({ "agent": "Examplebot", "kind": "bot", "verdict": "verified" });
+            (format!("/{ip}"), Route::ok(body.to_string()))
+        })
+        .collect()
+}
+
+fn agents_reaching(stub: &Stub) -> usize {
+    agents_in_order(stub).into_iter().flatten().count()
+}
+
+// A header selector can name one IPv6 address several ways, and a socket peer
+// cannot: each spelling must spend the one bound of four, not its own.
+#[tokio::test]
+async fn spellings_of_one_ipv6_address_share_one_bound_of_four_agents() {
+    let groups = corpus::load().ipv6_spellings;
+    assert!(!groups.is_empty(), "no ipv6Spellings in the corpus");
+    for case in groups {
+        let stub =
+            Stub::start(verified_bot_for(case.ips.iter().cloned().chain([case.carries.clone()])))
+                .await;
+        let core = bot_core(&stub);
+        let mut n = 0;
+        for spelling in &case.ips {
+            for _ in 0..5 {
+                n += 1;
+                evaluate_from(&core, spelling, Some(&crawler(n))).await.expect("evaluated");
+            }
+        }
+        assert_eq!(
+            agents_reaching(&stub),
+            MAX_AGENTS_PER_ADDRESS,
+            "{n} agents from {} spellings of {}: one bound for the address",
+            case.ips.len(),
+            case.carries
+        );
+    }
+}
+
+// An IPv4-mapped spelling is the IPv4 address it carries, which the client
+// looks up and caches as that.
+#[tokio::test]
+async fn an_ipv4_mapped_spelling_shares_the_bound_of_the_address_it_carries() {
+    let stub = Stub::start(verified_bot_for([PEER.to_owned()])).await;
+    let core = bot_core(&stub);
+    for (n, peer) in [PEER, "::ffff:66.249.66.1", PEER, "::FFFF:42F9:4201"].into_iter().enumerate()
+    {
+        let n = n as u32 * 2;
+        evaluate_from(&core, peer, Some(&crawler(n + 1))).await.expect("evaluated");
+        evaluate_from(&core, peer, Some(&crawler(n + 2))).await.expect("evaluated");
+    }
+    assert_eq!(agents_reaching(&stub), MAX_AGENTS_PER_ADDRESS, "4 spellings of {PEER}");
+}
+
 #[tokio::test]
 async fn past_the_bound_an_address_its_operator_vouches_for_still_passes() {
     let stub = Stub::start([]).await;
