@@ -2,9 +2,12 @@
 // remember their crawler agents, and how often a `quota_exceeded` is logged. Waiting
 // out the hour, or the minute, is not a test.
 
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use super::{AGENTS_ADDRESSES, AGENTS_TTL, Agents, QUOTA_LOG_GAP, Throttle};
+use super::{
+    AGENTS_ADDRESSES, AGENTS_TTL, Agents, Core, Options, QUOTA_LOG_GAP, RequestView, Throttle,
+};
 
 #[test]
 fn an_address_is_remembered_for_an_hour_from_its_first_agent() {
@@ -14,6 +17,30 @@ fn an_address_is_remembered_for_an_hour_from_its_first_agent() {
     assert_eq!(policy.time_to_live(), Some(AGENTS_TTL), "counted from the entry's write");
     assert_eq!(policy.time_to_idle(), None, "a read would extend the hour");
     assert_eq!(policy.max_capacity(), Some(AGENTS_ADDRESSES));
+}
+
+async fn classify(core: &Core, ip: &str) {
+    let header = |name: &str| (name == "user-agent").then(|| "Googlebot/2.1".to_owned());
+    let framework_ip = || Some(ip.to_owned());
+    let view = RequestView { header: &header, framework_ip: &framework_ip };
+    core.evaluate(&view).await.expect("evaluate");
+}
+
+/// A visitor writing a new private address a request into a trusted header costs
+/// one warning and one remembered entry, however many addresses it writes.
+#[tokio::test]
+async fn private_addresses_without_end_are_warned_of_once_and_remembered_once() {
+    let said = Arc::new(Mutex::new(0));
+    let count = Arc::clone(&said);
+    let options = Options::new().on_warn(Arc::new(move |_: &str| *count.lock().unwrap() += 1));
+    let core = Core::new(options).expect("core");
+
+    for n in 0..20_000 {
+        classify(&core, &format!("10.{}.{}.{}", n >> 16, (n >> 8) & 255, n & 255)).await;
+    }
+
+    assert_eq!(*said.lock().unwrap(), 1);
+    assert_eq!(core.warned.lock().unwrap().len(), 1);
 }
 
 #[test]

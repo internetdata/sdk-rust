@@ -806,6 +806,39 @@ async fn a_private_client_address_warns_once_and_never_reaches_the_network() {
     assert!(seen[0].contains("not a public address"));
 }
 
+#[tokio::test]
+async fn corpus_non_public_client_addresses_warn_once_however_many() {
+    let case = corpus::load().middleware.bogon_warning;
+    let stub = Stub::start([answer(PUBLIC_IP, json!({ "is_vpn": false }))]).await;
+    let (seen, warn) = warnings();
+    let core = serving(
+        &stub,
+        Options::new()
+            .block_condition(vec![Condition::from([("is_hosting", true)])])
+            .ip_selector(header("X-Client-IP"))
+            .on_warn(warn),
+    )
+    .await;
+
+    for ip in &case.ips {
+        let request = Req::nowhere().with("X-Client-IP", ip);
+        let found = request.evaluate(&core).await.expect("evaluate");
+        assert!(found.result.is_some_and(|result| result.is_bogon), "{ip}: {}", case.why);
+    }
+    assert_eq!(stub.count(), 0, "no lookup is sent: {}", case.why);
+    {
+        let seen = seen.lock().unwrap();
+        assert_eq!(seen.len(), case.warnings, "{}: {seen:?}", case.why);
+        assert!(seen[0].contains(&case.ips[0]), "the first address is named: {}", seen[0]);
+    }
+
+    // A warning of another kind still comes out.
+    Req::nowhere().with("X-Client-IP", PUBLIC_IP).evaluate(&core).await.expect("evaluate");
+    let seen = seen.lock().unwrap();
+    assert_eq!(seen.len(), case.warnings + 1, "{seen:?}");
+    assert!(seen[case.warnings].contains("is_hosting"), "{seen:?}");
+}
+
 // Any text may follow a zone's `%`, and a visitor can write the header it is in.
 #[tokio::test]
 async fn corpus_the_warning_of_a_zoned_address_leaves_its_zone_out() {
@@ -824,6 +857,37 @@ async fn corpus_the_warning_of_a_zoned_address_leaves_its_zone_out() {
     assert!(seen.first().is_some_and(|warning| warning.contains(&named)), "{seen:?}");
     assert!(!seen[0].contains('%') && !seen[0].contains("forged"), "{:?}", seen[0]);
     assert!(!seen[0].chars().any(char::is_control), "{:?}", seen[0]);
+}
+
+#[tokio::test]
+async fn each_member_the_plan_does_not_serve_is_named_once() {
+    let other = "45.83.91.2";
+    let stub = Stub::start([
+        answer(PUBLIC_IP, json!({ "is_vpn": true })),
+        answer(other, json!({ "is_hosting": false })),
+    ])
+    .await;
+    let (seen, warn) = warnings();
+    let core = serving(
+        &stub,
+        Options::new()
+            .block_condition(vec![
+                Condition::from([("is_hosting", true)]),
+                Condition::from([("is_vpn", true)]),
+            ])
+            .on_warn(warn),
+    )
+    .await;
+
+    for ip in [PUBLIC_IP, other, PUBLIC_IP, other, "10.0.0.1", "10.0.0.2"] {
+        Req::from(ip).evaluate(&core).await.expect("evaluate");
+    }
+
+    let seen = seen.lock().unwrap();
+    let gaps: Vec<&String> = seen.iter().filter(|w| w.contains("does not include")).collect();
+    assert_eq!(gaps.len(), 2, "{seen:?}");
+    assert!(gaps[0].contains("names is_hosting,"), "{seen:?}");
+    assert!(gaps[1].contains("names is_vpn,"), "{seen:?}");
 }
 
 #[tokio::test]

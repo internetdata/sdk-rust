@@ -37,6 +37,11 @@ pub const DEFAULT_RETRIES: u32 = 0;
 /// remembered, which is an hour from its first.
 pub const MAX_AGENTS_PER_ADDRESS: usize = 4;
 
+/// What the warning of a client address that is not public is remembered under.
+/// Its message names the address, which a visitor writing a header the selector
+/// trusts can change on every request.
+const NOT_PUBLIC: &str = "not a public address";
+
 /// How long a `quota_exceeded` stays unsaid after it is said: once a minute per
 /// middleware, however many requests fail open.
 const QUOTA_LOG_GAP: Duration = Duration::from_secs(60);
@@ -325,12 +330,15 @@ impl Core {
             // Expected in local development. Anywhere else it means a proxy
             // sits in front and its own address is what reached us. The zone
             // is left out: any text may follow its `%`, a visitor's included.
-            self.warn(&format!(
-                "resolved the client address as {}, which is not a public address. If this \
-                 application runs behind a proxy or load balancer, configure its trusted-proxy \
-                 setting or pass an ip_selector that reads your edge's header.",
-                without_zone(&ip)
-            ));
+            self.warn_once(
+                NOT_PUBLIC,
+                &format!(
+                    "resolved the client address as {}, which is not a public address. If this \
+                     application runs behind a proxy or load balancer, configure its \
+                     trusted-proxy setting or pass an ip_selector that reads your edge's header.",
+                    without_zone(&ip)
+                ),
+            );
         }
 
         let mut lookup = LookupOptions::new();
@@ -461,8 +469,13 @@ impl Core {
     // A misconfiguration is the same on every request, so saying so once is a
     // warning and saying so a million times is an outage of its own.
     fn warn(&self, message: &str) {
+        self.warn_once(message, message);
+    }
+
+    /// [`Core::warn`], remembered under `key` rather than the message.
+    fn warn_once(&self, key: &str, message: &str) {
         let fresh = match self.warned.lock() {
-            Ok(mut seen) => seen.insert(message.to_owned()),
+            Ok(mut seen) => seen.insert(key.to_owned()),
             Err(_) => false,
         };
         if !fresh {
