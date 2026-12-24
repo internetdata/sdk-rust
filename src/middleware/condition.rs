@@ -149,12 +149,15 @@ value_from_number!(i8, i16, i32, u8, u16, u32, f32, f64);
 /// use internetdata::middleware::{Bound, Condition};
 ///
 /// Condition::from([("location", Condition::from([("country", vec!["CU", "IR", "KP"])]))]);
-/// Condition::from([("asn", Condition::from([("type", "hosting")]))]);
 /// Condition::new()
 ///     .with("is_vpn", true)
 ///     .with("vpn", Condition::from([("provider", "nordvpn")]));
-/// Condition::from([("resproxy", Condition::from([("hits", Bound::gte(5.0))]))]);
+/// Condition::from([("dcproxy", Condition::from([("hits", Bound::gte(5.0))]))]);
 /// ```
+///
+/// Think twice before refusing on a residential proxy or on hosting: people on
+/// iCloud Private Relay, Apple's service for iPhone and Mac users, often arrive
+/// from addresses seen as both, so let `is_relay` through in your own handler.
 ///
 /// A member set to `false` or [`Value::Null`] is ignored entirely - a condition
 /// states the positive signals you act on, so there is no way to write "block
