@@ -28,7 +28,9 @@ futures-util = { version = "0.3.31", default-features = false, features = ["std"
 getrandom = "0.4"
 indexmap = "2"
 ipnet = "2"
-moka = { version = "0.12", features = ["future"] }
+# 0.12.16 is the first to require crossbeam-channel and crossbeam-epoch releases
+# past RUSTSEC-2025-0024 (a double free) and RUSTSEC-2026-0204.
+moka = { version = "0.12.16", features = ["future"] }
 reqwest = { version = "0.13", default-features = false, features = ["form", "json", "query"] }
 # rustls and rustls-webpki are here for their floors alone: Cargo checks no
 # advisory, so a lock that already holds an older copy keeps it. Past
