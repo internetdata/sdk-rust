@@ -894,7 +894,8 @@ impl LookupOptions {
     /// `user_agent`: the agent it names, and whether this address bears that
     /// out (`verified` for a real Googlebot, `spoofed` for one posing as it).
     /// The basics never answer one. An empty agent is none; a long one is sent
-    /// whole, and the API reads its first 1024 characters.
+    /// whole, and the API reads its first 1024 bytes. Cut a visitor's own to
+    /// that before passing it: one too long for a URL fails the lookup.
     /// [`Client::my_entitlement_with`], [`Client::lookup_asn_with`] and
     /// [`Client::lookup_domain_with`] refuse one as a bad request.
     pub fn user_agent(mut self, agent: impl Into<String>) -> Self {
