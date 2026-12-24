@@ -134,6 +134,23 @@ impl std::error::Error for Error {
     }
 }
 
+/// Whether a request failed because nothing in the build speaks TLS. With
+/// neither feature on, an app may still turn on reqwest's own, so the
+/// connector's refusal of `https` is what tells, never the features alone.
+fn without_tls(error: &reqwest::Error) -> bool {
+    if cfg!(any(feature = "rustls-tls", feature = "native-tls")) {
+        return false;
+    }
+    let mut source = std::error::Error::source(error);
+    while let Some(cause) = source {
+        if cause.to_string().contains("scheme is not http") {
+            return true;
+        }
+        source = cause.source();
+    }
+    false
+}
+
 impl From<reqwest::Error> for Error {
     fn from(e: reqwest::Error) -> Self {
         // Without its URL: a download link's query is a signature, a bearer
@@ -229,6 +246,10 @@ impl Error {
             // reqwest names a timeout only in its source chain, which a batch
             // entry restating this error does not keep.
             Self::Network(e) if e.is_timeout() => format!("timed out: {e}"),
+            Self::Network(e) if without_tls(e) => format!(
+                "the internetdata crate was built without a TLS feature, so it cannot reach an \
+                 https URL: enable its rustls-tls or native-tls feature ({e})"
+            ),
             Self::Network(e) => e.to_string(),
             Self::Io(e) => e.to_string(),
             Self::Config(m) => m.clone(),

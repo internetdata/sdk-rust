@@ -351,6 +351,25 @@ async fn a_redirect_following_http_client_is_refused_not_obeyed() {
     assert!(err.message().contains("redirect::Policy::none"), "{}", err.message());
 }
 
+/// With neither TLS feature no `https` request can leave, and the error said
+/// only that the request could not be sent.
+#[cfg(not(any(feature = "rustls-tls", feature = "native-tls")))]
+#[tokio::test]
+async fn a_build_without_tls_says_which_features_would_send() {
+    let client = internetdata::Client::builder()
+        .base_url("https://127.0.0.1:9")
+        .retries(0)
+        .build()
+        .expect("build");
+
+    let err = client.lookup("8.8.8.8").await.expect_err("nothing can speak TLS");
+
+    assert_eq!(err.kind(), ErrorKind::Network, "{err}");
+    for named in ["without a TLS feature", "rustls-tls", "native-tls"] {
+        assert!(err.to_string().contains(named), "{named}: {err}");
+    }
+}
+
 /// A redirect with no usable `Location` is no link: an empty one was handed back
 /// as the download link, `""`.
 #[tokio::test]
