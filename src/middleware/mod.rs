@@ -39,6 +39,9 @@ pub const DEFAULT_RETRIES: u32 = 0;
 /// remembered, which is an hour from its first.
 pub const MAX_AGENTS_PER_ADDRESS: usize = 4;
 
+/// The most of a `User-Agent` the API reads, in bytes.
+const AGENT_BYTES: usize = 1024;
+
 /// What the warning of a client address that is not public is remembered under.
 /// Its message names the address, which a visitor writing a header the selector
 /// trusts can change on every request.
@@ -115,7 +118,8 @@ pub struct Options {
     /// names a crawler, and never refuse a request whose answer's `user_agent`
     /// verdict is `verified`, whatever [`Options::block_condition`] matches; the
     /// answer is still attached. Any other agent, or none, is not sent, since its
-    /// verdict could only be `not_bot`. One address is looked up with at most
+    /// verdict could only be `not_bot`. Only its first 1024 bytes are sent, as
+    /// much as the API reads. One address is looked up with at most
     /// [`MAX_AGENTS_PER_ADDRESS`] crawler agents an hour: past those its lookup
     /// sends none, and a request passes as a crawler only where the answer's
     /// `bot.verified` is true. The verdict needs a paid plan that includes it:
@@ -606,7 +610,7 @@ impl Agents {
     /// address is remembered, under the text its lookup sends, so every spelling
     /// of one shares its bound, and no other text a visitor writes takes room.
     async fn claim(&self, ip: &str, header: Option<&str>) -> Option<Claim> {
-        let agent = header.map(str::trim).filter(|agent| names_crawler(agent))?;
+        let agent = header.map(|h| as_read(h.trim())).filter(|agent| names_crawler(agent))?;
         if IpAddr::from_str(ip).is_err() || is_bogon(ip) {
             return None;
         }
@@ -622,6 +626,16 @@ impl Agents {
         known.push(hash);
         Some(Claim::Sent(agent.to_owned()))
     }
+}
+
+/// What the API reads of an agent. Sent whole, a long one made a URL too long to
+/// be served, so the lookup failed and the request was let through.
+fn as_read(agent: &str) -> &str {
+    let mut end = agent.len().min(AGENT_BYTES);
+    while !agent.is_char_boundary(end) {
+        end -= 1;
+    }
+    &agent[..end]
 }
 
 #[cfg(test)]

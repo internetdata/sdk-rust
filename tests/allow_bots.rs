@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 
 use internetdata::middleware::{
     Condition, ConditionError, Core, Lookup, MAX_AGENTS_PER_ADDRESS, OnMissingField, Options,
-    RequestView, Warn, names_crawler,
+    RequestView, Warn, from_json, names_crawler,
 };
 use serde_json::json;
 use support::{Call, Route, Stub, answer_value, corpus};
@@ -145,6 +145,33 @@ async fn off_sends_no_agent_and_lets_no_crawler_through() {
     let found = evaluate(&core(&stub, Options::new()), Some(GOOGLEBOT)).await.expect("evaluated");
     assert!(found.blocked, "a verdict the client never asked for let a request through");
     assert_eq!(agents_sent(&stub.requests()[0]), Vec::<String>::new());
+}
+
+// The API reads an agent's first 1024 bytes. Sent whole, a long one made a URL
+// too long to send, so the lookup failed and the visitor was let through.
+#[tokio::test]
+async fn corpus_a_long_agent_is_cut_to_what_the_api_reads() {
+    let long = corpus::load().middleware.long_agent;
+    for case in &long.agents {
+        let agent = format!("{}{}", case.prefix, case.repeat.repeat(case.times));
+        let mut body = answer_value(&long.ip);
+        body["is_vpn"] = json!(true);
+        let stub =
+            Stub::start([(format!("/{}", long.ip), Route::ok(body.to_string()))]).await;
+        let client = stub.client().api_key("key").no_cache().retries(0).build().expect("build");
+        let condition = from_json(&long.condition).expect("a readable condition");
+        let options = Options::new().client(client).block_condition(condition).allow_bots(true);
+        let core = Core::new(options.on_warn(Arc::new(|_: &str| {}))).expect("core");
+
+        let found = evaluate_from(&core, &long.ip, Some(&agent)).await.expect("evaluated");
+
+        assert!(found.error.is_none(), "{:?}", found.error.map(|e| e.kind()));
+        assert_eq!(found.blocked, long.expect.blocked, "{}", long.why);
+        assert_eq!(stub.count(), long.expect.requests);
+        let sent = String::from_utf8(agent.as_bytes()[..case.sent_bytes].to_vec())
+            .expect("cut between two characters");
+        assert_eq!(agents_in_order(&stub), [Some(sent)]);
+    }
 }
 
 #[tokio::test]
