@@ -15,6 +15,9 @@ categories = ["api-bindings", "network-programming"]
 exclude = ["/spec", "/scripts", "/.github", "/integration"]
 
 [dependencies]
+# Here for its floor alone, as url is: 1.11.1 is past GHSA-434x-w66g-qw3r, in
+# the buffer a response is read into.
+bytes = "1.11.1"
 # chrono, futures-util and tokio are floored past the advisories their older
 # releases carry: cargo checks none, so a lock already holding one would keep it.
 chrono = { version = "0.4.20", features = ["serde"] }
@@ -42,6 +45,9 @@ serde = { version = "1.0.164", features = ["derive"] }
 serde_json = "1.0.157"
 # The PKCE challenge, SHA-256 over the verifier.
 sha2 = { version = "0.11", default-features = false }
+# Here for its floor alone: 2.5.9 is past RUSTSEC-2026-0592, and brings an idna
+# past RUSTSEC-2024-0421, which reading a URL's host goes through.
+url = "2.5.9"
 tokio = { version = "1.44.2", features = ["fs", "io-util", "sync", "time"] }
 
 [dev-dependencies]
