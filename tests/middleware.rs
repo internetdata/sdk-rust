@@ -954,6 +954,8 @@ async fn a_private_client_address_warns_once_and_never_reaches_the_network() {
     let seen = seen.lock().unwrap();
     assert_eq!(seen.len(), 1, "a misconfiguration is the same on every request");
     assert!(seen[0].contains("not a public address"));
+    assert!(seen[0].contains("pass an ip_selector"), "{}", seen[0]);
+    assert!(!seen[0].contains("trusted-proxy"), "a setting a framework may not have: {}", seen[0]);
 }
 
 #[tokio::test]
