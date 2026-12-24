@@ -31,11 +31,12 @@ const SLOW_DOWN_STEP: i64 = 5;
 /// The OAuth authorization server behind the API: the device flow, the
 /// authorization code flow with PKCE, token refresh and revocation.
 ///
-/// Every call takes a client ID, which is issued on request from
-/// support@internetdata.io, or for the authorization code flow is the https
-/// URL of a client metadata document the app serves. None of these requests
-/// carries the client's API key, and none needs one, so a client built without
-/// a key works the same.
+/// Every call takes a client ID. Only a client InternetData registered, such as
+/// its CLI, can use the device flow. Any other app uses the authorization code
+/// flow, and its client ID is the https URL of a client metadata document it
+/// serves, or the ID that registering returns. None of these requests carries
+/// the client's API key, and none needs one, so a client built without a key
+/// works the same.
 ///
 /// The authorization server is the apex, not the API host, so these requests go
 /// to the base URL with `api.` dropped, or `api-<env>.` read as `<env>.`:
