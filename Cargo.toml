@@ -27,6 +27,13 @@ indexmap = "2"
 ipnet = "2"
 moka = { version = "0.12", features = ["future"] }
 reqwest = { version = "0.13", default-features = false, features = ["form", "json", "query"] }
+# rustls and rustls-webpki are here for their floors alone: Cargo checks no
+# advisory, so a lock that already holds an older copy keeps it. Past
+# GHSA-2mjx-qc3c-rqvc, -c8m5-c952-6cm4, -h2v8-394m-p7vv and -w44r-93j7-qv28, and
+# RUSTSEC-2026-0382. `native-tls` takes both too: reqwest's `default-tls`, which
+# it turns on, is rustls.
+rustls = { version = "0.23.46", default-features = false, optional = true }
+rustls-webpki = { version = "0.103.16", default-features = false, optional = true }
 # 1.0.164 is the first serde_derive to take `#[serde(untagged)]` on a variant,
 # which every vocabulary's `Other` is (measured 2026-11-16).
 serde = { version = "1.0.164", features = ["derive"] }
@@ -45,8 +52,8 @@ serde_urlencoded = "0.7"
 
 [features]
 default = ["rustls-tls"]
-rustls-tls = ["reqwest/rustls"]
-native-tls = ["reqwest/default-tls"]
+rustls-tls = ["reqwest/rustls", "dep:rustls", "dep:rustls-webpki"]
+native-tls = ["reqwest/default-tls", "dep:rustls", "dep:rustls-webpki"]
 
 [package.metadata.docs.rs]
 all-features = true
