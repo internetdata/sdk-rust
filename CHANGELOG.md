@@ -2,6 +2,25 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.2.2 are described by their release commits.
 
+## 4.7.0 - 2026-12-24
+
+### Features
+
+- Middleware: a refused API key and a failed lookup are logged, and a missing key is said ([`a12d14c`](https://github.com/internetdata/sdk-rust/commit/a12d14cc0556404bc95b2b4195fa7a47c466072d))
+
+### Fixes
+
+- Middleware: allow_bots sends at most the 1024 bytes of an agent the API reads ([`24caa8d`](https://github.com/internetdata/sdk-rust/commit/24caa8dd77b5079d8e14c9da66c80cf127fa245c))
+- A build with no TLS feature says so when an https request fails ([`28bb969`](https://github.com/internetdata/sdk-rust/commit/28bb969d6ddf57a43f2586cce83a98687b9097c8))
+- Downloads: an empty Location on the redirect is a retried server error, never a link ([`d0ad795`](https://github.com/internetdata/sdk-rust/commit/d0ad7950a3a67b2034b1a98e5f7364789ab9d774))
+- OAuth: a device poll sends nothing after a wait that ran to the code's expiry ([`51d8ee4`](https://github.com/internetdata/sdk-rust/commit/51d8ee4f86c4a3763daf26010c76314382932701))
+- Middleware: a refused block condition names the crate once ([`3ea1558`](https://github.com/internetdata/sdk-rust/commit/3ea15589000a6dd32fc3a34fbd49d1a494bef2f1))
+- Middleware: the warning of a client address that is not public points at ip_selector ([`e715d3b`](https://github.com/internetdata/sdk-rust/commit/e715d3bbed7a60231d499563dbfa2d6c63085354))
+- Require moka 0.12.16, past a double free in crossbeam-channel ([`7745f72`](https://github.com/internetdata/sdk-rust/commit/7745f725960de888581b8d3e0fe78bf67d451689))
+- Require url 2.5.9 and bytes 1.11.1, past their advisories ([`babf5ad`](https://github.com/internetdata/sdk-rust/commit/babf5ad46894c7c6bd599e92b7eb9f180397d81b))
+- Require rustls 0.23.46 and rustls-webpki 0.103.16, past their advisories ([`bd796fd`](https://github.com/internetdata/sdk-rust/commit/bd796fde954625d89d32489783d542c288eb6045))
+- Middleware: allow_bots sends the User-Agent of 8 more named crawlers ([`9d6dd2e`](https://github.com/internetdata/sdk-rust/commit/9d6dd2ea4e35ba2c9e0be4c6e86ce95ea62feefe))
+
 ## 4.6.2 - 2026-12-23
 
 ### Fixes
