@@ -807,6 +807,15 @@ fn refusing(status: u16, headers: &[(&str, &str)], body: &serde_json::Value) -> 
     headers.iter().fold(route, |route, (name, value)| route.header(name, value))
 }
 
+#[test]
+fn a_refused_condition_names_the_crate_once() {
+    let options = Options::new().api_key("key").block_condition(vec![Condition::new()]);
+    let Err(err) = Core::new(options) else { panic!("an empty condition was built") };
+    let message = err.to_string();
+    assert_eq!(message.matches("internetdata:").count(), 1, "{message}");
+    assert!(message.starts_with("internetdata: block condition"), "{message}");
+}
+
 #[tokio::test]
 async fn corpus_a_failed_lookup_is_said_once_a_minute() {
     let failed = corpus::load().middleware.failed_lookups;

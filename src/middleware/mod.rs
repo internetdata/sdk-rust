@@ -283,7 +283,7 @@ impl Core {
     /// [`Options::on_warn`].
     pub fn new(options: Options) -> Result<Self, Error> {
         if let Some(condition) = &options.block_condition {
-            condition::validate(condition).map_err(|e| Error::Config(e.to_string()))?;
+            condition::validate(condition).map_err(|e| Error::Config(e.into_message()))?;
         }
         let keyless = options.client.is_none()
             && options.api_key.as_deref().is_none_or(|key| key.trim().is_empty());
