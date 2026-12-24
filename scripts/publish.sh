@@ -31,6 +31,17 @@ else
     publish="cargo publish --dry-run && cargo package --list"
 fi
 
+# Cargo refuses a dirty tree itself, but only where it sees the repository, and a
+# submodule's .git points outside the mount.
+dirty="$(git status --porcelain)"
+if [ -n "$dirty" ] ; then
+    echo "uncommitted or untracked files would go into the crate:" >&2
+    echo "$dirty" >&2
+    if [ -z "$DRY_RUN" ] ; then
+        exit 1
+    fi
+fi
+
 # The working tree is mounted READ ONLY and copied inside, so cargo cannot leave
 # a root-owned target/ or Cargo.lock behind in it. Downloaded crates persist in a
 # docker volume; target/ stays inside the container and goes with it.
