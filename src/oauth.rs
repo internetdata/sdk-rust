@@ -379,8 +379,11 @@ impl<'a> OauthApi<'a> {
             // full, `interval` 2147483647 held a poll with 2 s left for 68 years,
             // and a `slow_down` 5 s past it (2.2.1, measured 2026-09-26).
             let left = deadline.saturating_sub(clock.now());
-            clock.sleep(seconds(interval).min(left)).await;
-            if clock.now() >= deadline {
+            let wait = seconds(interval);
+            clock.sleep(wait.min(left)).await;
+            // A wait that ran to the deadline is the expiry, whatever the clock
+            // reads now: a timer that woke early would send one request more.
+            if wait >= left || clock.now() >= deadline {
                 return Err(OauthError::ExpiredToken(OauthErrorResponse {
                     error_code: "expired_token".to_owned(),
                     error_description: None,

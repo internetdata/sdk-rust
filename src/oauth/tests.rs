@@ -60,9 +60,37 @@ async fn the_poll_follows_every_corpus_case() {
     }
 }
 
+/// A timer may wake a little before its time, so a clock read after a wait that
+/// ran to the deadline can still be short of it. No request follows that wait.
+#[tokio::test]
+async fn a_timer_that_wakes_early_sends_no_extra_request() {
+    let stub = Stub::start([]).await;
+    let pending = support::Route::json(400, r#"{"error":"authorization_pending"}"#);
+    stub.sequence("/oauth/token", [pending]);
+    let client = stub.anonymous().build().expect("build");
+    let device: DeviceAuthorization = serde_json::from_value(serde_json::json!({
+        "device_code": "mo_dc_x", "user_code": "BCDF-GHJK",
+        "verification_uri": "https://app.example.test/device",
+        "expires_in": 2, "interval": 5,
+    }))
+    .expect("device");
+    let clock = FakeClock { early: Duration::from_millis(1), ..FakeClock::default() };
+
+    let err = client
+        .oauth()
+        .poll("internetdata-cli", &device, OauthOptions::new(), &clock)
+        .await
+        .expect_err("expired");
+
+    assert!(matches!(err, crate::OauthError::ExpiredToken(ref e) if e.status.is_none()), "{err:?}");
+    assert_eq!(stub.count(), 0);
+}
+
 #[derive(Default)]
 struct FakeClock {
     waits: Mutex<Vec<Duration>>,
+    /// How much sooner than asked each wait ends.
+    early: Duration,
 }
 
 impl FakeClock {
@@ -73,7 +101,9 @@ impl FakeClock {
 
 impl PollClock for FakeClock {
     fn now(&self) -> Duration {
-        self.waits.lock().unwrap().iter().sum()
+        let waits = self.waits.lock().unwrap();
+        let woke = |wait: &Duration| wait.checked_sub(self.early).filter(|woke| !woke.is_zero());
+        waits.iter().map(|wait| woke(wait).unwrap_or(*wait)).sum()
     }
 
     fn sleep(&self, duration: Duration) -> impl Future<Output = ()> + Send {
