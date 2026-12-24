@@ -848,8 +848,7 @@ async fn corpus_a_failed_lookup_is_said_once_a_minute() {
                 assert!(found.result.is_none(), "{}: nothing is attached", case.name);
             }
 
-            let (errors, warned) =
-                (errors.lock().unwrap().clone(), warned.lock().unwrap().clone());
+            let (errors, warned) = (errors.lock().unwrap().clone(), warned.lock().unwrap().clone());
             match &case.log {
                 None => {
                     assert_eq!((errors.len(), warned.len()), (0, 0), "{}", case.name);

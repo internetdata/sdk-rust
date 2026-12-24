@@ -5,9 +5,7 @@
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use super::{
-    AGENTS_ADDRESSES, AGENTS_TTL, Agents, Core, LOG_GAP, Options, RequestView, Throttle,
-};
+use super::{AGENTS_ADDRESSES, AGENTS_TTL, Agents, Core, LOG_GAP, Options, RequestView, Throttle};
 use crate::Client;
 
 #[test]

@@ -156,8 +156,7 @@ async fn corpus_a_long_agent_is_cut_to_what_the_api_reads() {
         let agent = format!("{}{}", case.prefix, case.repeat.repeat(case.times));
         let mut body = answer_value(&long.ip);
         body["is_vpn"] = json!(true);
-        let stub =
-            Stub::start([(format!("/{}", long.ip), Route::ok(body.to_string()))]).await;
+        let stub = Stub::start([(format!("/{}", long.ip), Route::ok(body.to_string()))]).await;
         let client = stub.client().api_key("key").no_cache().retries(0).build().expect("build");
         let condition = from_json(&long.condition).expect("a readable condition");
         let options = Options::new().client(client).block_condition(condition).allow_bots(true);
