@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use internetdata::{
     AuthorizationUrlOptions, Client, DeviceAuthorization, DeviceAuthorizationOptions, ErrorKind,
-    OauthError, OauthOptions, RegisterOptions,
+    OauthError, OauthOptions, RegisterOptions, TokenResponse,
 };
 use serde_json::Value;
 use support::corpus::{self, OauthArgs};
@@ -672,6 +672,46 @@ fn every_path(route: Route) -> Vec<(String, Route)> {
     .into_iter()
     .map(|path| (path.to_owned(), route.clone()))
     .collect()
+}
+
+/// Through 4.7.0 it printed whole, so a line logging a sign-in held live
+/// credentials.
+#[test]
+fn a_printed_token_response_never_shows_a_token_or_the_key() {
+    let token: TokenResponse = serde_json::from_value(serde_json::json!({
+        "access_token": "secret-access", "token_type": "Bearer", "expires_in": 3600,
+        "refresh_token": "secret-refresh", "scope": "apikeys.use",
+        "mslm:apikey_id": "key-1", "mslm:apikey": "secret-apikey",
+    }))
+    .expect("a token response");
+    let printed = format!("{token:?} {token:#?}");
+    assert!(!printed.contains("secret-"), "{printed}");
+    for member in ["refresh_token", "apikey"] {
+        assert!(printed.contains(&format!(r#"{member}: Some("[redacted]")"#)), "{printed}");
+    }
+    assert!(printed.contains("key-1"), "the key's ID is no secret: {printed}");
+
+    let bare: TokenResponse = serde_json::from_value(serde_json::json!({
+        "access_token": "secret-access", "token_type": "Bearer", "expires_in": 3600,
+    }))
+    .expect("a token response");
+    let printed = format!("{bare:?}");
+    assert!(!printed.contains("secret-"), "{printed}");
+    assert!(printed.contains("refresh_token: None"), "{printed}");
+    assert!(printed.contains("apikey: None"), "{printed}");
+}
+
+/// Through 4.7.0 it printed the code a sign-in is collected with.
+#[test]
+fn a_printed_device_authorization_never_shows_the_device_code() {
+    let device: DeviceAuthorization = serde_json::from_value(serde_json::json!({
+        "device_code": "secret-device", "user_code": "BCDF-GHJK",
+        "verification_uri": "https://app.example.test/device", "expires_in": 900, "interval": 5,
+    }))
+    .expect("a device authorization");
+    let printed = format!("{device:?} {device:#?}");
+    assert!(!printed.contains("secret-"), "{printed}");
+    assert!(printed.contains("BCDF-GHJK"), "{printed}");
 }
 
 fn device(interval: i64) -> DeviceAuthorization {

@@ -647,8 +647,8 @@ pub struct OauthMetadata {
 /// A device sign-in that has started and is waiting for the person.
 ///
 /// Serializable, so a program can keep it while the person is away and poll
-/// with it later.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+/// with it later. `Debug` shows the device code as `[redacted]`.
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct DeviceAuthorization {
     /// What [`OauthApi::poll_device_token`] exchanges. Never show it.
@@ -665,8 +665,22 @@ pub struct DeviceAuthorization {
     pub interval: i64,
 }
 
-/// What a successful token exchange hands over.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+impl std::fmt::Debug for DeviceAuthorization {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DeviceAuthorization")
+            .field("device_code", &"[redacted]")
+            .field("user_code", &self.user_code)
+            .field("verification_uri", &self.verification_uri)
+            .field("verification_uri_complete", &self.verification_uri_complete)
+            .field("expires_in", &self.expires_in)
+            .field("interval", &self.interval)
+            .finish()
+    }
+}
+
+/// What a successful token exchange hands over. `Debug` shows the tokens and
+/// the API key as `[redacted]`, and whether each one came.
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct TokenResponse {
     pub access_token: String,
@@ -693,6 +707,20 @@ pub struct TokenResponse {
     /// created before keys could be shown again in the console.
     #[serde(rename = "mslm:apikey", default, skip_serializing_if = "Option::is_none")]
     pub apikey: Option<String>,
+}
+
+impl std::fmt::Debug for TokenResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("TokenResponse")
+            .field("access_token", &"[redacted]")
+            .field("token_type", &self.token_type)
+            .field("expires_in", &self.expires_in)
+            .field("refresh_token", &self.refresh_token.as_ref().map(|_| "[redacted]"))
+            .field("scope", &self.scope)
+            .field("apikey_id", &self.apikey_id)
+            .field("apikey", &self.apikey.as_ref().map(|_| "[redacted]"))
+            .finish()
+    }
 }
 
 /// A registered client, from [`OauthApi::register`]: public and with no

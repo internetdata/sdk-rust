@@ -744,6 +744,21 @@ async fn a_key_holding_characters_past_ascii_is_sent_as_utf8() {
     }
 }
 
+/// A builder printed into a log shows no key: through 4.7.0 it printed it whole.
+#[test]
+fn a_printed_builder_or_client_never_shows_the_key() {
+    let builder = internetdata::Client::builder().api_key("secret-key-never-printed");
+    let printed = format!("{builder:?} {builder:#?}");
+    assert!(printed.contains(r#"api_key: Some("[redacted]")"#), "{printed}");
+    let client = builder.build().expect("build");
+    let printed =
+        format!("{printed} {client:?} {client:#?} {:?} {:?}", client.database(), client.oauth());
+    assert!(!printed.contains("secret-key-never-printed"), "{printed}");
+
+    let keyless = internetdata::Client::builder();
+    assert!(format!("{keyless:?}").contains("api_key: None"), "{keyless:?}");
+}
+
 /// reqwest failed every call with such a key as a retried `network` error with
 /// nothing sent, and a tab went out on the wire.
 #[test]
