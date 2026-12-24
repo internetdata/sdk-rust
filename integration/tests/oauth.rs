@@ -11,7 +11,7 @@
 use internetdata::{Client, DeviceAuthorizationOptions, OauthError};
 use internetdata_integration::{STAGING, STAGING_APEX};
 
-/// The one client ID staging accepts, already public in the CLI's source.
+/// A client the server registers, already public in the CLI's source.
 const CLIENT_ID: &str = "internetdata-cli";
 /// Where staging sends a person to approve a device sign-in.
 const STAGING_CONSOLE: &str = "https://app-staging.internetdata.io";

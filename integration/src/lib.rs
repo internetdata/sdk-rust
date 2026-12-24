@@ -37,10 +37,10 @@ pub const PROBE_DOMAIN: &str = "example.com";
 /// plan's, and the databases a read-only key is licensed to exercise the rest.
 pub const KEY_SECRET: &str = "INTERNETDATA_STAGING_KEY";
 
-/// 8 MiB, against databases of a few hundred and a few thousand bytes. Three
-/// orders of magnitude of headroom, so tripping it means the suite is pointed
-/// somewhere unintended, which is exactly when a transfer must not go ahead: the
-/// published catalog reaches several gigabytes and CI would pull every byte.
+/// The most the suite will move. It takes the smallest file the key licenses,
+/// and past this ceiling nothing is moved: either the suite is pointed somewhere
+/// unintended or the datasets have outgrown CI. The published catalog reaches
+/// several gigabytes, and CI would pull every byte.
 pub const CEILING: i64 = 8 << 20;
 
 /// This run's key, or `None` when it cannot be exercised.

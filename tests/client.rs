@@ -758,7 +758,7 @@ fn a_key_holding_a_control_character_is_refused_at_build() {
     }
 }
 
-/// Today every endpoint is licensed, so a keyless client only ever gets a 401.
+/// Every database endpoint is licensed, so a keyless client gets a 401 from each.
 /// It still has to BUILD and to send no credential at all, because a database
 /// offered without a license would need exactly this client. The empty arm is
 /// what an unset `${{ secrets.X }}` interpolates to, where `Bearer ` with

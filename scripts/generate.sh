@@ -14,10 +14,9 @@
 # but no HEADERS, so a 429's Retry-After (the only thing separating a retryable
 # rate limit from a spent quota) cannot be read, and `downloadDatabaseV2` is
 # generated as `Result<(), _>`, discarding the 302 whose Location IS that
-# endpoint's answer. Both are pinned by the tests. Five GET operations with no
-# request bodies are ~70 lines of reqwest in transport.rs; patching the
-# generated ones on every regeneration would be more code and more fragile. The
-# models are kept because they carry the spec's optionality and nullability
+# endpoint's answer. Both are pinned by the tests. The requests are written by
+# hand in transport.rs; patching the generated ones on every regeneration would
+# be more code and more fragile. The models are kept because they carry the spec's optionality and nullability
 # exactly, which no hand-written struct would stay honest about.
 #
 # The output is COMMITTED. crates.io publishes SOURCE and docs.rs compiles it,
