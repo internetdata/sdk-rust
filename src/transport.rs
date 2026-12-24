@@ -98,8 +98,8 @@ impl Transport {
             .map(str::to_owned);
 
         match (status, location) {
-            (300..400, Some(location)) => Ok(location),
-            (300..400, None) => Err(Error::Api {
+            (300..400, Some(location)) if !location.is_empty() => Ok(location),
+            (300..400, _) => Err(Error::Api {
                 kind: ErrorKind::ServerError,
                 message: "the redirect carried no Location header".to_owned(),
                 status,

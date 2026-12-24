@@ -351,6 +351,25 @@ async fn a_redirect_following_http_client_is_refused_not_obeyed() {
     assert!(err.message().contains("redirect::Policy::none"), "{}", err.message());
 }
 
+/// A redirect with no usable `Location` is no link: an empty one was handed back
+/// as the download link, `""`.
+#[tokio::test]
+async fn a_redirect_without_a_location_is_a_retried_server_error() {
+    for (name, route) in
+        [("missing", Route::json(302, "")), ("empty", Route::json(302, "").header("Location", ""))]
+    {
+        let stub = Stub::start([(DOWNLOAD.to_owned(), route)]).await;
+        let client = stub.client().retries(2).build().expect("build");
+
+        let outcome = client.database().download_url("bogon_ip_v1", DatabaseFormat::Csvgz).await;
+
+        let Err(err) = outcome else { panic!("{name}: handed back {outcome:?}") };
+        assert_eq!(err.kind(), ErrorKind::ServerError, "{name}: {err}");
+        assert_eq!(err.status(), Some(302), "{name}: the status");
+        assert_eq!(stub.count(), 3, "{name}: retried like an outage");
+    }
+}
+
 /// A 2xx a call cannot read is no answer: the server_error an outage is,
 /// carrying the status, and retried like one. download_url read every 2xx as a
 /// redirect a caller's client had followed, a bad_request sent once (2.4.2,
