@@ -2,6 +2,13 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.2.2 are described by their release commits.
 
+## 4.7.1 - 2026-12-24
+
+### Fixes
+
+- Keep the API key, tokens and device code out of printed values ([`36a92aa`](https://github.com/internetdata/sdk-rust/commit/36a92aa89562517d2537a1ed4a618b611f7e4f38))
+- Keep a printed client from listing the addresses it looked up ([`42ae2b7`](https://github.com/internetdata/sdk-rust/commit/42ae2b777d9d76b9670ddc065b2b05c902818ba7))
+
 ## 4.7.0 - 2026-12-24
 
 ### Features
