@@ -141,6 +141,10 @@ pub fn metadata_member(metadata: &OauthMetadata, name: &str) -> Option<Value> {
         "authorization_response_iss_parameter_supported" => {
             m.authorization_response_iss_parameter_supported.map(|v| json!(v))
         }
+        "client_id_metadata_document_supported" => {
+            m.client_id_metadata_document_supported.map(|v| json!(v))
+        }
+        "registration_endpoint" => m.registration_endpoint.as_ref().map(|v| json!(v)),
         "service_documentation" => m.service_documentation.as_ref().map(|v| json!(v)),
         other => panic!("OauthMetadata has no member {other}"),
     }
