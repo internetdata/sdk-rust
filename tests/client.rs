@@ -759,6 +759,18 @@ fn a_printed_builder_or_client_never_shows_the_key() {
     assert!(format!("{keyless:?}").contains("api_key: None"), "{keyless:?}");
 }
 
+/// Through 4.7.0 it printed every cached answer, so a server logging its client
+/// wrote its visitors' addresses into the line.
+#[tokio::test]
+async fn a_printed_client_lists_no_looked_up_address() {
+    let stub = Stub::start(Stub::ok_routes(&["45.83.91.1"])).await;
+    let client = stub.client().build().expect("build");
+    client.lookup("45.83.91.1").await.expect("lookup");
+
+    let printed = format!("{client:?} {client:#?} {:?} {:?}", client.database(), client.oauth());
+    assert!(!printed.contains("45.83.91.1"), "{printed}");
+}
+
 /// reqwest failed every call with such a key as a retried `network` error with
 /// nothing sent, and a tab went out on the wire.
 #[test]
