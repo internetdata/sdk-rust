@@ -46,6 +46,7 @@ RANGE_HIGH='5.0.0'
 
 function main() {
     local published
+    useTemporaryTargetDir
     # Local source is ruled out FIRST, so a path dependency is named as one
     # rather than reported as a requirement that does not match.
     assertNoLocalSource
@@ -69,6 +70,18 @@ function main() {
     assertFromTheRegistry "$published"
 
     cargoRun test -- --nocapture
+}
+
+# A cargo on PATH would build into this folder's target/ and leave about a
+# gigabyte there, so the build gets a directory of its own for the run, unless
+# the caller named one.
+function useTemporaryTargetDir() {
+    if [ -n "${CARGO_TARGET_DIR:-}" ] ; then
+        return 0
+    fi
+    TEMPORARY_TARGET="$(mktemp -d)"
+    export CARGO_TARGET_DIR="$TEMPORARY_TARGET"
+    trap 'rm -rf "$TEMPORARY_TARGET"' EXIT
 }
 
 # The requirement this script evaluates has to be the one cargo will evaluate.
