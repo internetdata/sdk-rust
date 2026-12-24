@@ -920,8 +920,7 @@ async fn corpus_a_middleware_without_a_key_says_so_when_it_is_built() {
     let built = |options: Options| {
         let (seen, on_warn) = warnings();
         Core::new(options.on_warn(on_warn)).expect("core");
-        let seen = seen.lock().unwrap().clone();
-        seen
+        seen.lock().unwrap().clone()
     };
 
     for key in &no_key.keys {
