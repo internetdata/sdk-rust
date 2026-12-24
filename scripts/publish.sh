@@ -33,7 +33,7 @@ fi
 
 # Cargo refuses a dirty tree itself, but only where it sees the repository, and a
 # submodule's .git points outside the mount.
-dirty="$(git status --porcelain)"
+dirty="$(git status --porcelain 2>/dev/null || true)"
 if [ -n "$dirty" ] ; then
     echo "uncommitted or untracked files would go into the crate:" >&2
     echo "$dirty" >&2
