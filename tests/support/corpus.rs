@@ -547,6 +547,78 @@ pub struct Middleware {
     pub invalid_conditions: Vec<InvalidConditionCase>,
     #[serde(rename = "bogonWarning")]
     pub bogon_warning: BogonWarningCase,
+    #[serde(rename = "failedLookups")]
+    pub failed_lookups: FailedLookups,
+    #[serde(rename = "noKey")]
+    pub no_key: NoKeyCase,
+    #[serde(rename = "longAgent")]
+    pub long_agent: LongAgentCase,
+}
+
+/// Lookups that fail for each reason, and what a middleware says of each.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FailedLookups {
+    pub why: String,
+    pub condition: Value,
+    pub cases: Vec<FailedLookupCase>,
+    pub expect: QuotaSpentOutcomes,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FailedLookupCase {
+    pub name: String,
+    pub status: u16,
+    pub headers: HashMap<String, String>,
+    pub body: Value,
+    pub log: Option<CappedLog>,
+}
+
+#[derive(Deserialize)]
+pub struct QuotaSpentOutcomes {
+    #[serde(rename = "failOpen")]
+    pub fail_open: QuotaSpentOutcome,
+    #[serde(rename = "failClosed")]
+    pub fail_closed: QuotaSpentOutcome,
+}
+
+/// The keys a middleware warns of when it is built with one of them.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NoKeyCase {
+    pub why: String,
+    pub keys: Vec<Option<String>>,
+    pub warnings: usize,
+    pub names: String,
+}
+
+/// Crawler agents longer than a lookup's URL can carry.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LongAgentCase {
+    pub why: String,
+    pub ip: String,
+    pub condition: Value,
+    pub agents: Vec<LongAgent>,
+    pub expect: LongAgentExpect,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LongAgent {
+    pub prefix: String,
+    pub repeat: String,
+    pub times: usize,
+    #[serde(rename = "sentBytes")]
+    pub sent_bytes: usize,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LongAgentExpect {
+    pub blocked: bool,
+    pub requests: usize,
 }
 
 /// Client addresses that are not public, all served to one middleware, and how

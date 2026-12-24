@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use super::{
-    AGENTS_ADDRESSES, AGENTS_TTL, Agents, Core, Options, QUOTA_LOG_GAP, RequestView, Throttle,
+    AGENTS_ADDRESSES, AGENTS_TTL, Agents, Core, LOG_GAP, Options, RequestView, Throttle,
 };
 use crate::Client;
 
@@ -33,7 +33,8 @@ async fn classify(core: &Core, ip: &str) {
 async fn private_addresses_without_end_are_warned_of_once_and_remembered_once() {
     let said = Arc::new(Mutex::new(0));
     let count = Arc::clone(&said);
-    let options = Options::new().on_warn(Arc::new(move |_: &str| *count.lock().unwrap() += 1));
+    let options = Options::new().api_key("key");
+    let options = options.on_warn(Arc::new(move |_: &str| *count.lock().unwrap() += 1));
     let core = Core::new(options).expect("core");
 
     for n in 0..20_000 {
@@ -71,9 +72,9 @@ async fn text_that_is_no_public_address_takes_no_room_for_its_agent() {
 
 #[test]
 fn a_quota_exceeded_is_logged_once_a_minute() {
-    assert_eq!(QUOTA_LOG_GAP, Duration::from_secs(60));
+    assert_eq!(LOG_GAP, Duration::from_secs(60));
     let start = Instant::now();
-    let mut throttle = Throttle::new(QUOTA_LOG_GAP);
+    let mut throttle = Throttle::new(LOG_GAP);
 
     assert!(throttle.due(start), "the first is said at once");
     assert!(!throttle.due(start), "and not again in the same instant");

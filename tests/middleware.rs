@@ -784,6 +784,156 @@ async fn a_stalled_lookup_is_cut_off_at_the_middleware_timeout() {
     assert!(!found.blocked, "a timed out lookup fails open");
 }
 
+/// The line each kind of failed lookup writes, and where: `error` through
+/// `on_error`, `warn` through `on_warn`.
+fn failed_line(level: &str, kind: &str, fail_closed: bool) -> String {
+    let outcome = if fail_closed { "refused" } else { "let through" };
+    if level == "error" {
+        format!(
+            "a lookup raised {kind}: the API refused this API key, so requests are not being \
+             checked. This one was {outcome}, with nothing attached. Set a key that works \
+             (logged at most once a minute)."
+        )
+    } else {
+        format!(
+            "a lookup raised {kind}, so this request was {outcome} without being checked \
+             (logged at most once a minute)."
+        )
+    }
+}
+
+fn refusing(status: u16, headers: &[(&str, &str)], body: &serde_json::Value) -> Route {
+    let route = Route::json(status, body.to_string());
+    headers.iter().fold(route, |route, (name, value)| route.header(name, value))
+}
+
+#[tokio::test]
+async fn corpus_a_failed_lookup_is_said_once_a_minute() {
+    let failed = corpus::load().middleware.failed_lookups;
+    assert!(!failed.cases.is_empty(), "{}", failed.why);
+    let condition = || from_json(&failed.condition).expect("a readable condition");
+
+    for case in &failed.cases {
+        for (fail_closed, outcome) in
+            [(false, &failed.expect.fail_open), (true, &failed.expect.fail_closed)]
+        {
+            let headers: Vec<(&str, &str)> =
+                case.headers.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
+            let route = refusing(case.status, &headers, &case.body);
+            let stub = Stub::start([(format!("/{PUBLIC_IP}"), route)]).await;
+            let (errors, on_error) = warnings();
+            let (warned, on_warn) = warnings();
+            let core = serving(
+                &stub,
+                Options::new()
+                    .block_condition(condition())
+                    .fail_closed(fail_closed)
+                    .on_error(on_error)
+                    .on_warn(on_warn),
+            )
+            .await;
+
+            for _ in 0..3 {
+                let found = Req::from(PUBLIC_IP).evaluate(&core).await.expect("evaluate");
+                assert_eq!(found.blocked, !outcome.passes, "{}", case.name);
+                assert!(found.result.is_none(), "{}: nothing is attached", case.name);
+            }
+
+            let (errors, warned) =
+                (errors.lock().unwrap().clone(), warned.lock().unwrap().clone());
+            match &case.log {
+                None => {
+                    assert_eq!((errors.len(), warned.len()), (0, 0), "{}", case.name);
+                }
+                Some(log) => {
+                    assert_eq!(log.at_most_per_seconds, 60, "{}", case.name);
+                    let line = failed_line(&log.level, &log.names, fail_closed);
+                    let (said, silent) =
+                        if log.level == "error" { (errors, warned) } else { (warned, errors) };
+                    assert_eq!(said, [line], "{}", case.name);
+                    assert!(silent.is_empty(), "{}: {silent:?}", case.name);
+                }
+            }
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_lookup_that_reaches_nothing_is_warned_of() {
+    let client = internetdata::Client::builder()
+        .api_key("key")
+        .base_url("http://127.0.0.1:9")
+        .retries(0)
+        .build()
+        .expect("build");
+    let (warned, on_warn) = warnings();
+    let core = Core::new(Options::new().client(client).on_warn(on_warn)).expect("core");
+
+    for _ in 0..3 {
+        let found = Req::from(PUBLIC_IP).evaluate(&core).await.expect("evaluate");
+        assert_eq!(found.error.expect("failed").kind(), ErrorKind::Network);
+    }
+
+    assert_eq!(*warned.lock().unwrap(), [failed_line("warn", "network", false)]);
+}
+
+/// A refused key, a passing failure and a spent quota each keep a minute of
+/// their own, so one said does not silence the next.
+#[tokio::test]
+async fn each_kind_of_failure_line_has_a_clock_of_its_own() {
+    let spent = corpus::load().middleware.quota_spent;
+    let stub = Stub::start([]).await;
+    stub.sequence(
+        format!("/{PUBLIC_IP}"),
+        [
+            Route::json(401, r#"{"error":"unknown API key"}"#),
+            Route::json(503, r#"{"rc":"UNAVAILABLE"}"#),
+            Route::json(spent.status, spent.body.to_string()),
+        ],
+    );
+    let (errors, on_error) = warnings();
+    let (warned, on_warn) = warnings();
+    let core = serving(&stub, Options::new().on_error(on_error).on_warn(on_warn)).await;
+
+    for _ in 0..3 {
+        Req::from(PUBLIC_IP).evaluate(&core).await.expect("evaluate");
+    }
+
+    let errors = errors.lock().unwrap();
+    assert_eq!(errors.len(), 2, "{errors:?}");
+    assert_eq!(errors[0], failed_line("error", "unauthorized", false));
+    assert!(errors[1].contains("quota_exceeded"), "{}", errors[1]);
+    assert_eq!(*warned.lock().unwrap(), [failed_line("warn", "server_error", false)]);
+}
+
+#[tokio::test]
+async fn corpus_a_middleware_without_a_key_says_so_when_it_is_built() {
+    let no_key = corpus::load().middleware.no_key;
+    let built = |options: Options| {
+        let (seen, on_warn) = warnings();
+        Core::new(options.on_warn(on_warn)).expect("core");
+        let seen = seen.lock().unwrap().clone();
+        seen
+    };
+
+    for key in &no_key.keys {
+        let options = key.iter().fold(Options::new(), |options, key| options.api_key(key));
+        let said = built(options);
+        assert_eq!(said.len(), no_key.warnings, "{key:?}: {}", no_key.why);
+        assert_eq!(
+            said[0],
+            "no API key is set, so addresses are looked up on the small quota this server's \
+             own address has, with the basic fields alone. Pass api_key, or a client of your \
+             own: https://app.internetdata.io"
+        );
+        assert!(said[0].contains(&no_key.names), "{}", said[0]);
+    }
+
+    assert!(built(Options::new().api_key("key")).is_empty());
+    let client = internetdata::Client::new().expect("a client of the caller's");
+    assert!(built(Options::new().client(client)).is_empty(), "the caller's own to judge");
+}
+
 #[tokio::test]
 async fn a_private_client_address_warns_once_and_never_reaches_the_network() {
     let stub = Stub::start([]).await;

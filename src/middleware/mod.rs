@@ -44,9 +44,9 @@ pub const MAX_AGENTS_PER_ADDRESS: usize = 4;
 /// trusts can change on every request.
 const NOT_PUBLIC: &str = "not a public address";
 
-/// How long a `quota_exceeded` stays unsaid after it is said: once a minute per
-/// middleware, however many requests fail open.
-const QUOTA_LOG_GAP: Duration = Duration::from_secs(60);
+/// How long a failed lookup's line stays unsaid after it is said: once a minute
+/// per middleware, however many requests fail open.
+const LOG_GAP: Duration = Duration::from_secs(60);
 
 /// How long an address's crawler agents are remembered: the client's default
 /// cache TTL.
@@ -71,8 +71,8 @@ pub enum OnMissingField {
     Ignore,
 }
 
-/// Where warnings, and the error-level message of a lookup that raised
-/// `quota_exceeded`, go. Defaults to `eprintln!`.
+/// Where warnings, and the error-level messages of a lookup that raised
+/// `quota_exceeded`, `unauthorized` or `forbidden`, go. Defaults to `eprintln!`.
 pub type Warn = Arc<dyn Fn(&str) + Send + Sync>;
 
 /// How a middleware behaves.
@@ -126,13 +126,19 @@ pub struct Options {
 
     pub on_missing_field: OnMissingField,
 
+    /// Where warnings go: a mistake in the setup, such as no API key or a
+    /// client address that is not public, said once, and a lookup that failed
+    /// with `network`, `server_error` or `rate_limited`, said at most once a
+    /// minute. Defaults to `eprintln!`.
     pub on_warn: Option<Warn>,
 
-    /// Where the error-level message goes when a lookup raises `quota_exceeded`:
+    /// Where the error-level messages go: a lookup that raised `quota_exceeded`,
     /// a spent quota, the organization's or with no key the address's own (the
-    /// API's `429`, or an answer that is capped), so the request went on without
-    /// an answer. Said at most once a minute per middleware. Defaults to
-    /// `eprintln!`.
+    /// API's `429`, or an answer that is capped), and one that raised
+    /// `unauthorized` or `forbidden`, an API key the API refuses. Each request
+    /// went on without an answer, or was refused under
+    /// [`Options::fail_closed`]. Each of the two is said at most once a minute
+    /// per middleware. Defaults to `eprintln!`.
     pub on_error: Option<Warn>,
 }
 
@@ -262,15 +268,21 @@ pub struct Core {
     warned: Arc<Mutex<HashSet<String>>>,
     on_error: Option<Warn>,
     quota: Arc<Mutex<Throttle>>,
+    refused: Arc<Mutex<Throttle>>,
+    passing: Arc<Mutex<Throttle>>,
 }
 
 impl Core {
     /// Refuses a condition that constrains nothing, holds a NaN or writes a
     /// bound as a nested [`Condition`], and builds a client when none was passed.
+    /// With no client and no API key, or a blank one, it says so once through
+    /// [`Options::on_warn`].
     pub fn new(options: Options) -> Result<Self, Error> {
         if let Some(condition) = &options.block_condition {
             condition::validate(condition).map_err(|e| Error::Config(e.to_string()))?;
         }
+        let keyless = options.client.is_none()
+            && options.api_key.as_deref().is_none_or(|key| key.trim().is_empty());
         let client = match options.client {
             Some(client) => client,
             None => {
@@ -288,7 +300,7 @@ impl Core {
                 builder.build()?
             }
         };
-        Ok(Self {
+        let core = Self {
             client,
             selector: options.ip_selector.unwrap_or_else(selectors::framework_ip),
             condition: options.block_condition,
@@ -298,8 +310,18 @@ impl Core {
             on_warn: options.on_warn,
             warned: Arc::new(Mutex::new(HashSet::new())),
             on_error: options.on_error,
-            quota: Arc::new(Mutex::new(Throttle::new(QUOTA_LOG_GAP))),
-        })
+            quota: Arc::new(Mutex::new(Throttle::new(LOG_GAP))),
+            refused: Arc::new(Mutex::new(Throttle::new(LOG_GAP))),
+            passing: Arc::new(Mutex::new(Throttle::new(LOG_GAP))),
+        };
+        if keyless {
+            core.warn(
+                "no API key is set, so addresses are looked up on the small quota this \
+                 server's own address has, with the basic fields alone. Pass api_key, or a \
+                 client of your own: https://app.internetdata.io",
+            );
+        }
+        Ok(core)
     }
 
     /// Whether a condition was configured at all.
@@ -312,8 +334,10 @@ impl Core {
     /// A failed LOOKUP is not an error here: it lands on [`Lookup::error`] and
     /// the request is let through, or refused under [`Options::fail_closed`]. A
     /// spent quota (a `429`) and a capped lookup ([`Error::Capped`]) are failed
-    /// ones: nothing is attached, and the `quota_exceeded` is logged at most once
-    /// a minute. What CAN fail is a misconfiguration - a condition naming a
+    /// ones: nothing is attached. A spent quota and a refused key are logged at
+    /// error level, a network failure, a server error and a rate limit as
+    /// warnings, each at most once a minute, and a `bad_request`, which a visitor
+    /// can cause, not at all. What CAN fail is a misconfiguration - a condition naming a
     /// member the plan does not serve, with [`OnMissingField::Fail`].
     pub async fn evaluate(&self, view: &RequestView<'_>) -> Result<Lookup, ConditionError> {
         let ip = (self.selector)(view).unwrap_or_default().trim().to_owned();
@@ -359,9 +383,7 @@ impl Core {
         let found = match self.client.lookup_with(&ip, lookup).await {
             Ok(found) => found,
             Err(error) => {
-                if error.kind() == ErrorKind::QuotaExceeded {
-                    self.log_quota_exceeded(&error);
-                }
+                self.log_failed_lookup(&error);
                 return Ok(Lookup {
                     blocked: self.fail_closed,
                     ip: Some(ip),
@@ -445,27 +467,60 @@ impl Core {
         Ok(())
     }
 
+    /// A failed lookup lets the request through, so each kind worth knowing about
+    /// is said, at most once a minute on a clock of its own. No line but the
+    /// quota's holds the error's message, and none the address.
+    fn log_failed_lookup(&self, error: &Error) {
+        let kind = error.kind();
+        let outcome = if self.fail_closed { "refused" } else { "let through" };
+        match kind {
+            ErrorKind::QuotaExceeded => self.log_quota_exceeded(error),
+            ErrorKind::Unauthorized | ErrorKind::Forbidden if due(&self.refused) => {
+                self.say_error(&format!(
+                    "a lookup raised {kind}: the API refused this API key, so requests are \
+                     not being checked. This one was {outcome}, with nothing attached. Set a \
+                     key that works (logged at most once a minute)."
+                ));
+            }
+            ErrorKind::Network | ErrorKind::ServerError | ErrorKind::RateLimited
+                if due(&self.passing) =>
+            {
+                self.say_warning(&format!(
+                    "a lookup raised {kind}, so this request was {outcome} without being \
+                     checked (logged at most once a minute)."
+                ));
+            }
+            _ => {}
+        }
+    }
+
     /// A lookup that raised `quota_exceeded`, a spent quota's `429` or a capped
     /// answer, is the one failure that is not an outage: the site's own quota is
     /// spent, and every request fails open until it resets. So it is said loudly,
     /// at error level, and still only once a minute.
     fn log_quota_exceeded(&self, error: &Error) {
-        let due = match self.quota.lock() {
-            Ok(mut throttle) => throttle.due(Instant::now()),
-            Err(_) => false,
-        };
-        if !due {
+        if !due(&self.quota) {
             return;
         }
-        let message = format!(
+        self.say_error(&format!(
             "the lookup failed with {}: {}. Requests go on without an answer attached \
              (refused under fail_closed) until the quota resets",
             error.kind(),
             error.message()
-        );
+        ));
+    }
+
+    fn say_error(&self, message: &str) {
         match &self.on_error {
-            Some(log) => log(&message),
+            Some(log) => log(message),
             None => eprintln!("[internetdata] error: {message}"),
+        }
+    }
+
+    fn say_warning(&self, message: &str) {
+        match &self.on_warn {
+            Some(warn) => warn(message),
+            None => eprintln!("[internetdata] {message}"),
         }
     }
 
@@ -481,14 +536,15 @@ impl Core {
             Ok(mut seen) => seen.insert(key.to_owned()),
             Err(_) => false,
         };
-        if !fresh {
-            return;
-        }
-        match &self.on_warn {
-            Some(warn) => warn(message),
-            None => eprintln!("[internetdata] {message}"),
+        if fresh {
+            self.say_warning(message);
         }
     }
+}
+
+/// Whether the line this throttle holds back is due now.
+fn due(throttle: &Mutex<Throttle>) -> bool {
+    throttle.lock().is_ok_and(|mut throttle| throttle.due(Instant::now()))
 }
 
 /// Lets one call through per `gap`, the first at once.
