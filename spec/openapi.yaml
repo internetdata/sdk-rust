@@ -13,7 +13,7 @@ info:
     email: support@internetdata.io
     url: https://internetdata.io
   termsOfService: https://internetdata.io/terms
-  version: 2026.12.22.2
+  version: 2026.12.24
 servers:
   - url: https://internetdata.io
 tags:
@@ -950,7 +950,7 @@ paths:
           description: >-
             The `User-Agent` header of the request you are deciding on. From the scale tier, the
             answer then carries `user_agent`, the agent it names and whether this address bears that
-            out. Never kept, and nothing sent with a lookup feeds our data.
+            out. Nothing sent with a lookup feeds our data.
           example: Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)
       responses:
         '200':
@@ -1737,7 +1737,7 @@ paths:
           description: >-
             The `User-Agent` header of the request you are deciding on. From the scale tier, the
             answer then carries `user_agent`, the agent it names and whether this address bears that
-            out. Never kept, and nothing sent with a lookup feeds our data.
+            out. Nothing sent with a lookup feeds our data.
           example: Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)
       responses:
         '200':
@@ -5360,8 +5360,8 @@ components:
             maxLength: 1024
           description: >-
             Each address's `User-Agent`, keyed by the string it is sent as in `ips`. From the scale
-            tier, that address's answer then carries `user_agent`, as a single lookup's does. Never
-            kept.
+            tier, that address's answer then carries `user_agent`, as a single lookup's does.
+            Nothing sent with a lookup feeds our data.
       description: Up to 1000 items across the three arrays, each optional.
     BatchLookupResponse:
       type: object
