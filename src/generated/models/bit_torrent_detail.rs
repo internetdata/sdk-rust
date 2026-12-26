@@ -14,10 +14,20 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Default, Debug, PartialEq, Serialize, Deserialize)]
 pub struct BitTorrentDetail {
     /// A client here answered, or two or more reported it at once.
-    #[serde(rename = "verified", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "verified",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub verified: Option<bool>,
     /// A client here derived its node ID from the address (BEP 42).
-    #[serde(rename = "id_matches_ip", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "id_matches_ip",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub id_matches_ip: Option<bool>,
     /// The first day a client was seen here.
     #[serde(
@@ -36,22 +46,52 @@ pub struct BitTorrentDetail {
     )]
     pub last_seen: Option<String>,
     /// The last day one answered, empty when none did.
-    #[serde(rename = "last_reachable", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "last_reachable",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub last_reachable: Option<String>,
     /// On how many days.
-    #[serde(rename = "days_seen", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "days_seen",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub days_seen: Option<i32>,
     /// Distinct ports over the window.
-    #[serde(rename = "num_ports", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "num_ports",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub num_ports: Option<i32>,
     /// The most on one day.
-    #[serde(rename = "peak_num_ports", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "peak_num_ports",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub peak_num_ports: Option<i32>,
     /// A DHT indexer rather than people.
-    #[serde(rename = "indexer", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "indexer",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub indexer: Option<bool>,
     /// The two-letter codes its clients name themselves by.
-    #[serde(rename = "clients", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "clients",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub clients: Option<Vec<String>>,
 }
 

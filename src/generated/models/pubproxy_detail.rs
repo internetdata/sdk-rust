@@ -14,19 +14,44 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Default, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PubproxyDetail {
     /// A public proxy listens here.
-    #[serde(rename = "entry", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "entry",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub entry: Option<bool>,
     /// Public proxies' traffic leaves from here.
-    #[serde(rename = "exit", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "exit",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub exit: Option<bool>,
     /// The protocols at either end, `[]` when unknown.
-    #[serde(rename = "protocols", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "protocols",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub protocols: Option<Vec<String>>,
     /// How many ports a proxy listens on here.
-    #[serde(rename = "num_ports", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "num_ports",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub num_ports: Option<i32>,
     /// How many proxies' traffic left from here.
-    #[serde(rename = "num_proxies", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "num_proxies",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub num_proxies: Option<i32>,
     /// The last day one was seen.
     #[serde(
@@ -37,7 +62,12 @@ pub struct PubproxyDetail {
     )]
     pub last_seen: Option<String>,
     /// The last day one answered a request, empty when none did.
-    #[serde(rename = "last_usable", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "last_usable",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub last_usable: Option<String>,
 }
 

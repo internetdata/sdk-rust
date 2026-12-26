@@ -14,13 +14,28 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Default, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PlaceDetail {
     /// The kind of place the range serves, such as `airport`, `hotel`, `stadium` or `university`: one of IP Place's categories, which grow over time.
-    #[serde(rename = "category", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "category",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub category: Option<String>,
     /// The place's name, empty where it is not known or the place moves.
-    #[serde(rename = "name", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "name",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub name: Option<String>,
     /// The brand or chain the place belongs to, empty where none is known.
-    #[serde(rename = "brand", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "brand",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub brand: Option<String>,
     /// The place's latitude, as exact as `coord_precision` says; `null` for a place that moves. On the max tier.
     #[serde(rename = "latitude", skip_serializing_if = "Option::is_none")]
@@ -29,22 +44,52 @@ pub struct PlaceDetail {
     #[serde(rename = "longitude", skip_serializing_if = "Option::is_none")]
     pub longitude: Option<f64>,
     /// What `latitude` and `longitude` point at: `place`, the place itself; `address`, its street address; `postal_code` or `city`, the center of either. Empty for a place that moves. On the max tier.
-    #[serde(rename = "coord_precision", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "coord_precision",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub coord_precision: Option<String>,
     /// The place's city, or the range's where the place's is not known; empty for a place that moves.
-    #[serde(rename = "city", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "city",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub city: Option<String>,
     /// The region (state or province) that city is in, empty where it has none or the place moves.
-    #[serde(rename = "region", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "region",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub region: Option<String>,
     /// ISO 3166 country code of the place, or of the range where the place's is not known.
-    #[serde(rename = "country", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "country",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub country: Option<String>,
     /// An airport's three-letter IATA code, empty for any other place.
-    #[serde(rename = "iata", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "iata",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub iata: Option<String>,
     /// `high` or `medium`: how sure we are that the range serves the place, `medium` less sure than `high`.
-    #[serde(rename = "confidence", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "confidence",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub confidence: Option<String>,
 }
 

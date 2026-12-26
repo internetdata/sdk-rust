@@ -27,7 +27,12 @@ pub struct DomainIpRanges {
     #[serde(rename = "ipv4")]
     pub ipv4: i32,
     /// Each of the organization's domains its ranges are listed under, with its own counts.
-    #[serde(rename = "domains", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "domains",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub domains: Option<Vec<models::DomainIpRangesDomain>>,
     /// The first 1000, IPv4 before IPv6, the largest first.
     #[serde(rename = "ranges")]

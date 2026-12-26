@@ -15,16 +15,14 @@ use serde::de::Deserializer;
 use serde_json::{Map, Value};
 
 /// An optional map of lists of objects: metadata's `sample`, its rows keyed by
-/// format. Absent and null are both `None`, as they were for
-/// `Option::deserialize`, which this replaces.
+/// format. A missing one is `None`, by the attribute's `default`, and `null` is
+/// refused.
 pub(crate) fn option_object_lists<'de, D: Deserializer<'de>>(
     deserializer: D,
 ) -> Result<Option<HashMap<String, Vec<Value>>>, D::Error> {
-    let lists = Option::<HashMap<String, Vec<Map<String, Value>>>>::deserialize(deserializer)?;
-    Ok(lists.map(|lists| {
-        lists
-            .into_iter()
-            .map(|(key, objects)| (key, objects.into_iter().map(Value::Object).collect()))
-            .collect()
-    }))
+    let lists = HashMap::<String, Vec<Map<String, Value>>>::deserialize(deserializer)?;
+    let objects = lists
+        .into_iter()
+        .map(|(key, objects)| (key, objects.into_iter().map(Value::Object).collect()));
+    Ok(Some(objects.collect()))
 }

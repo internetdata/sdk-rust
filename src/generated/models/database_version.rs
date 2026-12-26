@@ -24,7 +24,12 @@ pub struct DatabaseVersion {
     #[serde(rename = "formats")]
     pub formats: Vec<models::DatabaseFormat>,
     /// The formats an evaluation sample is published in, if any.
-    #[serde(rename = "sample_formats", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "sample_formats",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub sample_formats: Option<Vec<models::DatabaseFormat>>,
 }
 

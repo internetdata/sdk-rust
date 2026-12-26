@@ -15,16 +15,36 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Default, Debug, PartialEq, Serialize, Deserialize)]
 pub struct BatchLookupRequest {
     /// Addresses.
-    #[serde(rename = "ips", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "ips",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub ips: Option<Vec<String>>,
     /// AS numbers, `AS15169` or `15169`; a JSON number reads too.
-    #[serde(rename = "asns", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "asns",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub asns: Option<Vec<String>>,
     /// Domains.
-    #[serde(rename = "domains", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "domains",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub domains: Option<Vec<String>>,
     /// Each address's `User-Agent`, keyed by the string it is sent as in `ips`. From the scale tier, that address's answer then carries `user_agent`, as a single lookup's does. Nothing sent with a lookup feeds our data.
-    #[serde(rename = "user_agents", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "user_agents",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub user_agents: Option<std::collections::HashMap<String, String>>,
 }
 

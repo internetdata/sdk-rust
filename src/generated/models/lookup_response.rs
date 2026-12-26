@@ -21,7 +21,12 @@ pub struct LookupResponse {
     #[serde(rename = "is_bogon")]
     pub is_bogon: bool,
     /// In VPN IP: a VPN service's server. On a paid plan.
-    #[serde(rename = "is_vpn", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "is_vpn",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub is_vpn: Option<bool>,
     /// In Tor IP: a Tor node.
     #[serde(rename = "is_tor")]
@@ -30,25 +35,60 @@ pub struct LookupResponse {
     #[serde(rename = "is_relay")]
     pub is_relay: bool,
     /// In Residential Proxy IP's 90-day window: a residential proxy exit. On a paid plan.
-    #[serde(rename = "is_resproxy", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "is_resproxy",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub is_resproxy: Option<bool>,
     /// In Datacenter Proxy IP's 90-day window. On a paid plan.
-    #[serde(rename = "is_dcproxy", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "is_dcproxy",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub is_dcproxy: Option<bool>,
     /// In Mobile Proxy IP's 90-day window. On a paid plan.
-    #[serde(rename = "is_mobproxy", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "is_mobproxy",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub is_mobproxy: Option<bool>,
     /// In ISP Proxy IP's 90-day window: a proxy server in a datacenter, on address space an internet service provider registers or announces. On a paid plan.
-    #[serde(rename = "is_ispproxy", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "is_ispproxy",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub is_ispproxy: Option<bool>,
     /// In Public Proxy IP's 90-day window: a public proxy listens here, or its traffic left from here. On a paid plan.
-    #[serde(rename = "is_pubproxy", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "is_pubproxy",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub is_pubproxy: Option<bool>,
     /// In Hosting IP: a hosting or cloud network. On a paid plan.
-    #[serde(rename = "is_hosting", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "is_hosting",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub is_hosting: Option<bool>,
     /// In CDN IP: a content delivery network. On a paid plan.
-    #[serde(rename = "is_cdn", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "is_cdn",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub is_cdn: Option<bool>,
     /// In Bot IP: an automated client's address, such as a search engine's or an AI company's crawler, an uptime monitor, an internet scanner or a webhook sender. `bot` says whose, what it does and whether its operator vouches for the address. On a paid plan.
     #[serde(
@@ -118,10 +158,20 @@ pub struct LookupResponse {
     )]
     pub is_bittorrent: Option<bool>,
     /// In IP Place: the address's range serves a place, such as an airport, a hotel or a campus. On a paid plan.
-    #[serde(rename = "is_place", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "is_place",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub is_place: Option<bool>,
     /// VPN IP's row, `{}` when `is_vpn` is false. On a paid plan.
-    #[serde(rename = "vpn", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "vpn",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub vpn: Option<Box<models::ClassDetail>>,
     /// Tor IP's row, `{}` when `is_tor` is false.
     #[serde(rename = "tor")]
@@ -130,52 +180,132 @@ pub struct LookupResponse {
     #[serde(rename = "relay")]
     pub relay: Box<models::ClassDetail>,
     /// `{}` when `is_resproxy` is false. On a paid plan.
-    #[serde(rename = "resproxy", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "resproxy",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub resproxy: Option<Box<models::ProxyDetail>>,
     /// `{}` when `is_dcproxy` is false. On a paid plan.
-    #[serde(rename = "dcproxy", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "dcproxy",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub dcproxy: Option<Box<models::ProxyDetail>>,
     /// `{}` when `is_mobproxy` is false. On a paid plan.
-    #[serde(rename = "mobproxy", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "mobproxy",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub mobproxy: Option<Box<models::ProxyDetail>>,
     /// `{}` when `is_ispproxy` is false. On a paid plan.
-    #[serde(rename = "ispproxy", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "ispproxy",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub ispproxy: Option<Box<models::IspproxyDetail>>,
     /// `{}` when `is_pubproxy` is false. On a paid plan.
-    #[serde(rename = "pubproxy", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "pubproxy",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub pubproxy: Option<Box<models::PubproxyDetail>>,
     /// `{}` when `is_hosting` is false. On a paid plan.
-    #[serde(rename = "hosting", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "hosting",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub hosting: Option<Box<models::ClassDetail>>,
     /// `{}` when `is_cdn` is false. On a paid plan.
-    #[serde(rename = "cdn", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "cdn",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub cdn: Option<Box<models::ClassDetail>>,
     /// `{}` when `is_bot` is false. On a paid plan.
-    #[serde(rename = "bot", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "bot",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub bot: Option<Box<models::BotDetail>>,
     /// `{}` when `is_carrier` is false. On a paid plan.
-    #[serde(rename = "carrier", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "carrier",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub carrier: Option<Box<models::CarrierDetail>>,
     /// `{}` when `is_satellite` is false. On a paid plan.
-    #[serde(rename = "satellite", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "satellite",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub satellite: Option<Box<models::SatelliteDetail>>,
     /// `{}` when `is_ssh` is false. On a paid plan.
-    #[serde(rename = "ssh", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "ssh",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub ssh: Option<Box<models::SshDetail>>,
     /// `{}` when `is_smtp` is false. On a paid plan.
-    #[serde(rename = "smtp", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "smtp",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub smtp: Option<Box<models::SmtpDetail>>,
     /// A row per port that answered, lowest first; `[]` when `is_web` is false. On a paid plan.
-    #[serde(rename = "web", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "web",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub web: Option<Vec<models::WebDetail>>,
     /// `{}` when `is_dns_resolver` is false. On a paid plan.
-    #[serde(rename = "dns_resolver", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "dns_resolver",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub dns_resolver: Option<Box<models::DnsResolverDetail>>,
     /// `{}` when `is_bittorrent` is false. On a paid plan.
-    #[serde(rename = "bittorrent", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "bittorrent",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub bittorrent: Option<Box<models::BitTorrentDetail>>,
     /// IP Place's row, `{}` when `is_place` is false. From the scale tier.
-    #[serde(rename = "place", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "place",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub place: Option<Box<models::PlaceDetail>>,
     #[serde(rename = "location")]
     pub location: Box<models::Location>,
@@ -198,21 +328,51 @@ pub struct LookupResponse {
         skip_serializing_if = "Option::is_none"
     )]
     pub abuse: Option<Box<models::AbuseContact>>,
-    #[serde(rename = "whois", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "whois",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub whois: Option<Box<models::Whois>>,
-    #[serde(rename = "rwhois", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "rwhois",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub rwhois: Option<Box<models::Rwhois>>,
-    #[serde(rename = "reverse_ip", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "reverse_ip",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub reverse_ip: Option<Box<models::ReverseIp>>,
     /// `reverse_ip` under its name before 2026-12-02, the same object, served beside it until the next major version.
     #[deprecated(note = "use `reverse_ip`")]
-    #[serde(rename = "hosted_domains", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "hosted_domains",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub hosted_domains: Option<Box<models::HostedDomains>>,
     /// When the request sent `user_agent`, from the scale tier, the agent it names and whether this address bears it out. Absent otherwise.
-    #[serde(rename = "user_agent", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "user_agent",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub user_agent: Option<Box<models::UserAgentVerdict>>,
     /// On every answer, `false`: a key past its organization's quota, or a paid key's overage cap, is refused with a `429` rather than answered (since 2026-12-04), and the member stays for the clients that read it.
-    #[serde(rename = "cap_reached", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "cap_reached",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub cap_reached: Option<bool>,
 }
 

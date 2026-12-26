@@ -23,7 +23,12 @@ pub struct DomainIpRange {
     #[serde(rename = "country")]
     pub country: String,
     /// The organization's domain the range is listed under.
-    #[serde(rename = "domain", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "domain",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub domain: Option<String>,
 }
 

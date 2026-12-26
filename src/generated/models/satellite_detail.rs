@@ -14,25 +14,60 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Default, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SatelliteDetail {
     /// The operator's ID in Satellite IP Provider.
-    #[serde(rename = "provider", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "provider",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub provider: Option<String>,
     /// The operator's name.
-    #[serde(rename = "provider_name", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "provider_name",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub provider_name: Option<String>,
     /// The orbit: `leo`, `meo` or `geo`.
-    #[serde(rename = "orbit", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "orbit",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub orbit: Option<String>,
     /// Who the space serves, such as consumer or maritime.
-    #[serde(rename = "segment", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "segment",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub segment: Option<String>,
     /// ISO 3166 country code.
-    #[serde(rename = "country", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "country",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub country: Option<String>,
     /// The AS the operator announces it from.
-    #[serde(rename = "asn", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "asn",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub asn: Option<i64>,
     /// `high`, `medium` or `low`.
-    #[serde(rename = "confidence", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "confidence",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub confidence: Option<String>,
 }
 

@@ -14,16 +14,36 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Default, Debug, PartialEq, Serialize, Deserialize)]
 pub struct DnsResolverDetail {
     /// The port it answered on.
-    #[serde(rename = "port", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "port",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub port: Option<i32>,
     /// It offered recursion.
-    #[serde(rename = "recursion_available", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "recursion_available",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub recursion_available: Option<bool>,
     /// Its answer's response code.
-    #[serde(rename = "rcode", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "rcode",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub rcode: Option<i32>,
     /// Its answer was right.
-    #[serde(rename = "answer_correct", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "answer_correct",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub answer_correct: Option<bool>,
     /// The first day it answered.
     #[serde(

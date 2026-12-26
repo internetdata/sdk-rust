@@ -14,13 +14,28 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Default, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ClassDetail {
     /// The provider's ID in its catalog; empty for an unattributed range, and on Tor.
-    #[serde(rename = "provider", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "provider",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub provider: Option<String>,
     /// The name the catalog gives the provider, empty where it names none.
-    #[serde(rename = "provider_name", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "provider_name",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub provider_name: Option<String>,
     /// `high`, `medium` or `low`: how sure we are the range is what the flag says.
-    #[serde(rename = "confidence", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "confidence",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub confidence: Option<String>,
     /// The last day the range was seen as such.
     #[serde(

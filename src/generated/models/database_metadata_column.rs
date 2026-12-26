@@ -17,7 +17,12 @@ pub struct DatabaseMetadataColumn {
     pub name: String,
     #[serde(rename = "type")]
     pub r#type: String,
-    #[serde(rename = "description", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "description",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub description: Option<String>,
 }
 

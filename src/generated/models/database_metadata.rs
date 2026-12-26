@@ -17,7 +17,12 @@ pub struct DatabaseMetadata {
     #[serde(rename = "id")]
     pub id: String,
     /// How often a new build is published.
-    #[serde(rename = "update_freq", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "update_freq",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub update_freq: Option<String>,
     /// ISO-8601 date (YYYY-MM-DD) the published build was generated on.
     #[serde(rename = "updated", deserialize_with = "crate::dates::date")]
@@ -40,10 +45,20 @@ pub struct DatabaseMetadata {
     #[serde(rename = "size")]
     pub size: std::collections::HashMap<String, i64>,
     /// Bytes per format of the evaluation sample, where one is published.
-    #[serde(rename = "sample_size", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "sample_size",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub sample_size: Option<std::collections::HashMap<String, i64>>,
     /// Row count in the evaluation sample.
-    #[serde(rename = "sample_entries", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "sample_entries",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub sample_entries: Option<i32>,
 }
 

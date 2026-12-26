@@ -21,10 +21,20 @@ pub struct Company {
     #[serde(rename = "domain")]
     pub domain: String,
     /// What kind of organization: hosting, isp, business, education, government. On a paid plan.
-    #[serde(rename = "type", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "type",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub r#type: Option<String>,
     /// ISO 3166 country code. On a paid plan.
-    #[serde(rename = "country", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "country",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub country: Option<String>,
 }
 

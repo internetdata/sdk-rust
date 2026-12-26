@@ -21,7 +21,12 @@ pub struct DomainLookupResponse {
     #[serde(rename = "is_registered")]
     pub is_registered: bool,
     /// In Disposable Domain. On a paid plan.
-    #[serde(rename = "is_disposable", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "is_disposable",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub is_disposable: Option<bool>,
     /// It has A records.
     #[serde(rename = "has_a")]
@@ -38,36 +43,101 @@ pub struct DomainLookupResponse {
     /// A CNAME record.
     #[serde(rename = "has_cname")]
     pub has_cname: bool,
-    #[serde(rename = "dns", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "dns",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub dns: Option<Box<models::DomainDns>>,
     /// The network announcing each address in `dns.a` and then `dns.aaaa`, from IP ASN; `[]` where it resolves to none. On a paid plan.
-    #[serde(rename = "hosting", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "hosting",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub hosting: Option<Vec<models::DomainHost>>,
-    #[serde(rename = "reverse_ip", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "reverse_ip",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub reverse_ip: Option<Box<models::DomainReverseIp>>,
     /// `reverse_ip` under its name before 2026-12-02, the same object, served beside it until the next major version.
     #[deprecated(note = "use `reverse_ip`")]
-    #[serde(rename = "cohosted_domains", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "cohosted_domains",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub cohosted_domains: Option<Box<models::CohostedDomains>>,
-    #[serde(rename = "reverse_ns", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "reverse_ns",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub reverse_ns: Option<Box<models::DomainReverseNs>>,
-    #[serde(rename = "reverse_mx", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "reverse_mx",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub reverse_mx: Option<Box<models::DomainReverseMx>>,
-    #[serde(rename = "company", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "company",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub company: Option<Box<models::DomainCompany>>,
-    #[serde(rename = "ip_ranges", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "ip_ranges",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub ip_ranges: Option<Box<models::DomainIpRanges>>,
     /// `{}` when `is_disposable` is false. On a paid plan.
-    #[serde(rename = "disposable", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "disposable",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub disposable: Option<Box<models::DisposableDetail>>,
-    #[serde(rename = "web", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "web",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub web: Option<Box<models::DomainWeb>>,
-    #[serde(rename = "redirects", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "redirects",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub redirects: Option<Box<models::DomainRedirects>>,
-    #[serde(rename = "backlinks", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "backlinks",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub backlinks: Option<Box<models::DomainBacklinks>>,
     /// On every answer, `false`: a key past its organization's quota, or a paid key's overage cap, is refused with a `429` rather than answered (since 2026-12-04), and the member stays for the clients that read it.
-    #[serde(rename = "cap_reached", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "cap_reached",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub cap_reached: Option<bool>,
 }
 

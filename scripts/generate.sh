@@ -135,31 +135,6 @@ if grep -ln 'serde_with' src/generated/models/*.rs; then
     exit 1
 fi
 
-# The members an answer can leave out and a present `null` still fails: the
-# eight flags, the AS's `type`, and the address's `company` and `abuse`. serde
-# reads `Option<T>` as `None` for a missing member AND for `null`, which would
-# take a null the spec allows none of; `src/present.rs` reads a member that is
-# there as a `T` and leaves a missing one `None`. A member that the generator
-# stops emitting in the shape below stops the script.
-for member in is_bot is_carrier is_satellite is_ssh is_smtp is_web is_dns_resolver is_bittorrent; do
-    MEMBER="$member" perl -0777 -pi -e '
-        my $m = $ENV{MEMBER};
-        s/(#\[serde\(rename = "$m")(, skip_serializing_if = "Option::is_none"\)\]\s+pub $m: Option<bool>,)/$1, default, deserialize_with = "crate::present::not_null"$2/
-            or die "LookupResponse.$m is no optional bool member: teach this script its shape\n";
-    ' src/generated/models/lookup_response.rs
-done
-for member in company:Company abuse:AbuseContact; do
-    MEMBER="${member%%:*}" MODEL="${member##*:}" perl -0777 -pi -e '
-        my ($m, $t) = @ENV{qw(MEMBER MODEL)};
-        s/(#\[serde\(rename = "$m")(, skip_serializing_if = "Option::is_none"\)\]\s+pub $m: Option<Box<models::$t>>,)/$1, default, deserialize_with = "crate::present::not_null"$2/
-            or die "LookupResponse.$m is no optional boxed object member: teach this script its shape\n";
-    ' src/generated/models/lookup_response.rs
-done
-perl -0777 -pi -e '
-    s/(#\[serde\(rename = "type")(, skip_serializing_if = "Option::is_none"\)\]\s+pub r#type: Option<String>,)/$1, default, deserialize_with = "crate::present::not_null"$2/
-        or die "Asn.type is no optional String member: teach this script its shape\n";
-' src/generated/models/asn.rs
-
 # Spec 2026.12.02 deprecated `hosted_domains` and `cohosted_domains`, which the
 # generator drops on the way to a Rust field. Each is marked `#[deprecated]`,
 # naming the member that replaces it; the generated `new()` still names the
@@ -213,6 +188,27 @@ perl -0777 -pi -e '
 ' src/generated/models/*.rs
 if grep -h -B1 -E '^\s*pub \w+: .*serde_json::Value' src/generated/models/*.rs | grep -E '#\[serde' | grep -v 'crate::objects::' ; then
     echo "an object member above reads as any JSON value: teach this script its shape" >&2
+    exit 1
+fi
+
+# Every other member an answer may leave out is not one it may send as `null`:
+# serde reads a missing `Option` and a `null` alike as `None`, so a `null`
+# provider or city read as one the plan leaves out (4.7.1). Each reads through
+# src/present.rs, but for IP Place's point, which is `null` for a place that
+# moves. An optional member left reading through serde stops the script.
+perl -0777 -pi -e '
+    my $nullable = $ARGV =~ m{/place_detail\.rs$} ? qr/(?:latitude|longitude)/ : qr/(?!)/;
+    s/(#\[serde\(rename = "(?!$nullable")\w+")(, skip_serializing_if = "Option::is_none"\)\]\s+pub (?:r#)?\w+: Option<)/$1, default, deserialize_with = "crate::present::not_null"$2/g;
+' src/generated/models/*.rs
+if perl -0777 -ne '
+    while (/(#\[serde\((?:[^\]]|\n)*?\)\])\s+pub (?:r#)?(\w+): Option</g) {
+        my ($attribute, $member) = ($1, $2);
+        next if $attribute =~ /deserialize_with/;
+        next if $ARGV =~ m{/place_detail\.rs$} && $member =~ /^(latitude|longitude)$/;
+        print "$ARGV: $member\n";
+    }
+' src/generated/models/*.rs | grep . ; then
+    echo "a member above reads a null as left out: teach this script its shape" >&2
     exit 1
 fi
 

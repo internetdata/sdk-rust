@@ -14,10 +14,20 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Default, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ProxyDetail {
     /// The proxy pool's ID in its catalog, empty where unattributed.
-    #[serde(rename = "provider", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "provider",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub provider: Option<String>,
     /// The name the catalog gives it.
-    #[serde(rename = "provider_name", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "provider_name",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub provider_name: Option<String>,
     /// The first day of the window the address was seen as an exit.
     #[serde(
@@ -36,13 +46,28 @@ pub struct ProxyDetail {
     )]
     pub last_seen: Option<String>,
     /// How many times it was seen in the window.
-    #[serde(rename = "hits", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "hits",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub hits: Option<i32>,
     /// The highest share of the window's days, in percent, on which any one proxy pool saw it: an address several pools share reads its busiest pool's share, not the days they saw it on together.
-    #[serde(rename = "hits_days_pct", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "hits_days_pct",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub hits_days_pct: Option<i32>,
     /// How many pools it was seen in.
-    #[serde(rename = "providers_num", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "providers_num",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub providers_num: Option<i32>,
 }
 

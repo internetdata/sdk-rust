@@ -29,17 +29,13 @@ pub(crate) fn day<'de, D: Deserializer<'de>>(deserializer: D) -> Result<String, 
     }
 }
 
-/// An optional `format: date` member kept an `Option<String>`: absent and null
-/// are `None`, as they were, and anything else must be a full-date.
+/// An optional `format: date` member kept an `Option<String>`: a missing one is
+/// `None`, by the attribute's `default`, and one that is there is a full-date,
+/// never `null`.
 pub(crate) fn option_day<'de, D: Deserializer<'de>>(
     deserializer: D,
 ) -> Result<Option<String>, D::Error> {
-    Option::<String>::deserialize(deserializer)?
-        .map(|value| match parse_date(&value) {
-            Some(_) => Ok(value),
-            None => Err(D::Error::custom(format!("{value:?} is not a date"))),
-        })
-        .transpose()
+    day(deserializer).map(Some)
 }
 
 /// A required `format: date-time` member.

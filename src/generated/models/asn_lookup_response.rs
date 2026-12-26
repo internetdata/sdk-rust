@@ -33,64 +33,164 @@ pub struct AsnLookupResponse {
     #[serde(rename = "domain")]
     pub domain: String,
     /// The kind of network it runs. On a paid plan.
-    #[serde(rename = "type", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "type",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub r#type: Option<String>,
     /// IPv4 addresses it announces. On a paid plan.
-    #[serde(rename = "num_ips", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "num_ips",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub num_ips: Option<i32>,
     /// IPv4 prefixes it announces. On a paid plan.
-    #[serde(rename = "num_prefixes4", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "num_prefixes4",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub num_prefixes4: Option<i32>,
     /// IPv6 prefixes it announces. On a paid plan.
-    #[serde(rename = "num_prefixes6", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "num_prefixes6",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub num_prefixes6: Option<i32>,
     /// Its announcements RPKI calls valid. On a paid plan.
-    #[serde(rename = "rpki_valid", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "rpki_valid",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub rpki_valid: Option<i32>,
     /// Invalid. On a paid plan.
-    #[serde(rename = "rpki_invalid", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "rpki_invalid",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub rpki_invalid: Option<i32>,
     /// With no RPKI record. On a paid plan.
-    #[serde(rename = "rpki_not_found", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "rpki_not_found",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub rpki_not_found: Option<i32>,
     /// Its ASN Whois record, every column, empty where the registry states nothing. On a paid plan.
-    #[serde(rename = "whois", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "whois",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub whois: Option<std::collections::HashMap<String, String>>,
     /// What it announces, IPv4 then IPv6, up to 20000 a family. On a paid plan.
-    #[serde(rename = "prefixes", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "prefixes",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub prefixes: Option<Vec<models::AsnPrefix>>,
     /// Its rank in ASN Extended, by customer cone, 1 the largest; `0` for an AS seen in no AS path. On a paid plan.
-    #[serde(rename = "rank", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "rank",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub rank: Option<i32>,
     /// Whether it is one of the transit-free networks at the top of the hierarchy, which get transit from no one and peer with each other. On a paid plan.
-    #[serde(rename = "tier1", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "tier1",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub tier1: Option<bool>,
     /// How many AS numbers it gets transit from. On a paid plan.
-    #[serde(rename = "num_upstreams", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "num_upstreams",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub num_upstreams: Option<i32>,
     /// Those AS numbers, ascending, up to 20000. On a paid plan.
-    #[serde(rename = "upstreams", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "upstreams",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub upstreams: Option<Vec<i32>>,
     /// How many AS numbers it exchanges its own and its customers' routes with. On a paid plan.
-    #[serde(rename = "num_peers", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "num_peers",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub num_peers: Option<i32>,
     /// Those AS numbers, ascending, up to 20000. On a paid plan.
-    #[serde(rename = "peers", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "peers",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub peers: Option<Vec<i32>>,
     /// How many AS numbers it provides transit to. On a paid plan.
-    #[serde(rename = "num_downstreams", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "num_downstreams",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub num_downstreams: Option<i32>,
     /// Those AS numbers, ascending, up to 20000. On a paid plan.
-    #[serde(rename = "downstreams", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "downstreams",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub downstreams: Option<Vec<i32>>,
-    #[serde(rename = "reverse_asn", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "reverse_asn",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub reverse_asn: Option<Box<models::ReverseAsn>>,
     /// `reverse_asn` under its name before 2026-12-02, the same object, served beside it until the next major version.
     #[deprecated(note = "use `reverse_asn`")]
-    #[serde(rename = "hosted_domains", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "hosted_domains",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub hosted_domains: Option<Box<models::AsnHostedDomains>>,
     /// On every answer, `false`: a key past its organization's quota, or a paid key's overage cap, is refused with a `429` rather than answered (since 2026-12-04), and the member stays for the clients that read it.
-    #[serde(rename = "cap_reached", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "cap_reached",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub cap_reached: Option<bool>,
 }
 

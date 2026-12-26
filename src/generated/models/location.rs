@@ -45,34 +45,84 @@ pub struct Location {
     #[serde(rename = "flag_unicode")]
     pub flag_unicode: String,
     /// Region (state or province). On a paid plan.
-    #[serde(rename = "region", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "region",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub region: Option<String>,
     /// ISO 3166-2 region code. On a paid plan.
-    #[serde(rename = "region_code", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "region_code",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub region_code: Option<String>,
     /// City. On a paid plan.
-    #[serde(rename = "city", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "city",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub city: Option<String>,
     /// Postal code. On a paid plan.
-    #[serde(rename = "postal_code", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "postal_code",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub postal_code: Option<String>,
     /// Latitude of the city. On a paid plan.
-    #[serde(rename = "latitude", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "latitude",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub latitude: Option<f64>,
     /// Longitude of the city. On a paid plan.
-    #[serde(rename = "longitude", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "longitude",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub longitude: Option<f64>,
     /// Radius in km holding the true location with 67% confidence. On a paid plan.
-    #[serde(rename = "accuracy_radius", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "accuracy_radius",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub accuracy_radius: Option<i32>,
     /// GeoNames ID of the city. On a paid plan.
-    #[serde(rename = "geoname_id", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "geoname_id",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub geoname_id: Option<String>,
     /// US TV market (DMA) code. On a paid plan.
-    #[serde(rename = "dma_code", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "dma_code",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub dma_code: Option<String>,
     /// The day the range's location last changed. On a paid plan.
-    #[serde(rename = "last_changed", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "last_changed",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub last_changed: Option<String>,
 }
 

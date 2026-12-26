@@ -14,10 +14,20 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Default, Debug, PartialEq, Serialize, Deserialize)]
 pub struct DisposableDetail {
     /// `high`, `medium` or `low`.
-    #[serde(rename = "confidence", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "confidence",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub confidence: Option<String>,
     /// The providers behind it.
-    #[serde(rename = "providers", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "providers",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub providers: Option<Vec<String>>,
     /// The first day seen in use.
     #[serde(

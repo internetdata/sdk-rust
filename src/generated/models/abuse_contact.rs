@@ -18,25 +18,60 @@ pub struct AbuseContact {
     #[serde(rename = "email")]
     pub email: String,
     /// The contact. On a paid plan.
-    #[serde(rename = "name", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "name",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub name: Option<String>,
     /// Its phone number. On a paid plan.
-    #[serde(rename = "phone", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "phone",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub phone: Option<String>,
     /// Its postal address. On a paid plan.
-    #[serde(rename = "address", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "address",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub address: Option<String>,
     /// ISO 3166 country code. On a paid plan.
-    #[serde(rename = "country", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "country",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub country: Option<String>,
     /// The registry block it was derived from. On a paid plan.
-    #[serde(rename = "network", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "network",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub network: Option<String>,
     /// ARIN reports the contact answered its yearly validation. On a paid plan.
-    #[serde(rename = "validated", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "validated",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub validated: Option<bool>,
     /// Since when it has not. On a paid plan.
-    #[serde(rename = "unvalidated_since", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "unvalidated_since",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub unvalidated_since: Option<String>,
 }
 

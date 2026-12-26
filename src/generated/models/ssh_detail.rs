@@ -14,16 +14,36 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Default, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SshDetail {
     /// The port the server answered on.
-    #[serde(rename = "port", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "port",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub port: Option<i32>,
     /// Its banner.
-    #[serde(rename = "banner", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "banner",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub banner: Option<String>,
     /// Its host key's fingerprint.
-    #[serde(rename = "host_key_fp", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "host_key_fp",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub host_key_fp: Option<String>,
     /// A session was set up.
-    #[serde(rename = "session_ok", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "session_ok",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub session_ok: Option<bool>,
     /// The first day it answered.
     #[serde(

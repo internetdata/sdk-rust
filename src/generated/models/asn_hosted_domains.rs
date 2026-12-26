@@ -18,7 +18,12 @@ pub struct AsnHostedDomains {
     #[serde(rename = "total")]
     pub total: i32,
     /// Up to 10 of them, the most popular first; `[]` when none does.
-    #[serde(rename = "domains", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "domains",
+        default,
+        deserialize_with = "crate::present::not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub domains: Option<Vec<String>>,
 }
 
