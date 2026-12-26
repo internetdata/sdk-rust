@@ -149,10 +149,12 @@ impl Client {
         let timeout = self.call_timeout(opts.timeout)?;
         let retries = opts.retries.unwrap_or(self.0.retries);
         if without_zone(ip).parse::<IpAddr>().is_err() {
-            return Err(Error::Config(format!(
-                "'{ip}' is not an IP address: look up an AS with lookup_asn, and a domain with \
-                 lookup_domain"
-            )));
+            // Without the text: a visitor may have written it, into a
+            // forwarded header an application reads its address from.
+            return Err(Error::Config(
+                "not an IP address: look up an AS with lookup_asn, and a domain with lookup_domain"
+                    .to_owned(),
+            ));
         }
         let carried = canonical(ip);
         let ip: &str = &carried;

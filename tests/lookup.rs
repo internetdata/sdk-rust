@@ -985,11 +985,11 @@ async fn a_lookup_refuses_what_is_not_an_ip_address_before_sending_it() {
         let err = client.lookup(input).await.expect_err(input);
         assert_eq!(err.kind(), ErrorKind::BadRequest, "{input:?}: {err}");
         assert!(!err.retryable(), "{input:?}: retrying cannot make it an address");
-        let want = format!(
-            "'{input}' is not an IP address: look up an AS with lookup_asn, and a domain with \
-             lookup_domain"
+        assert_eq!(
+            err.message(),
+            "not an IP address: look up an AS with lookup_asn, and a domain with lookup_domain",
+            "{input:?}"
         );
-        assert_eq!(err.message(), want);
     }
     assert_eq!(stub.count(), 0, "a refused lookup still sent a request");
 
