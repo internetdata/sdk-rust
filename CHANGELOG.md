@@ -2,6 +2,21 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.2.2 are described by their release commits.
 
+## 4.8.0 - 2026-12-26
+
+### Features
+
+- Take API spec 2026.12.25: a place's region, and how exact its point is ([`70f99c4`](https://github.com/internetdata/sdk-rust/commit/70f99c43e44e9714f6abfc387a2a50e3326d72fb))
+
+### Fixes
+
+- Middleware: recognize 8 more crawlers ([`36c3c3f`](https://github.com/internetdata/sdk-rust/commit/36c3c3f0ee6672d5b0a743e8cc24f67dc1949ba7))
+- Middleware: say when a lookup's 404 means the base URL is wrong ([`09644f8`](https://github.com/internetdata/sdk-rust/commit/09644f8b77c7dc458a1315ee2a7bce092ff9622e))
+- Refuse text that is no IP address without repeating it ([`635a0ff`](https://github.com/internetdata/sdk-rust/commit/635a0ff19d4ce014bfcc02aeb1fe8a9cda608f86))
+- Refuse a null in any member of an answer the API never sends as null ([`39ab7d8`](https://github.com/internetdata/sdk-rust/commit/39ab7d8e3537a6fdc3eda157d29ea37fa9da744c))
+- Keep a login written into the base URL out of what the client prints ([`60c72db`](https://github.com/internetdata/sdk-rust/commit/60c72db0c29ced675d8be5d313aa13947e91575f))
+- Keep a batch entry's error from repeating the address it was asked about ([`ea2a665`](https://github.com/internetdata/sdk-rust/commit/ea2a6658741349cf22e6267c82337be2a78182f6))
+
 ## 4.7.1 - 2026-12-24
 
 ### Fixes
