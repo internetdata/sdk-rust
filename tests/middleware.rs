@@ -788,7 +788,13 @@ async fn a_stalled_lookup_is_cut_off_at_the_middleware_timeout() {
 /// `on_error`, `warn` through `on_warn`.
 fn failed_line(level: &str, kind: &str, fail_closed: bool) -> String {
     let outcome = if fail_closed { "refused" } else { "let through" };
-    if level == "error" {
+    if kind == "bad_request" {
+        format!(
+            "a lookup raised {kind} (HTTP 404): the base URL names no lookup API, so requests \
+             are not being checked. This one was {outcome}, with nothing attached. Check the \
+             base URL (logged at most once a minute)."
+        )
+    } else if level == "error" {
         format!(
             "a lookup raised {kind}: the API refused this API key, so requests are not being \
              checked. This one was {outcome}, with nothing attached. Set a key that works \
@@ -886,7 +892,8 @@ async fn a_lookup_that_reaches_nothing_is_warned_of() {
 }
 
 /// A refused key, a passing failure and a spent quota each keep a minute of
-/// their own, so one said does not silence the next.
+/// their own, so one said does not silence the next. A base URL answering 404 is
+/// said on the refused key's.
 #[tokio::test]
 async fn each_kind_of_failure_line_has_a_clock_of_its_own() {
     let spent = corpus::load().middleware.quota_spent;
@@ -895,6 +902,7 @@ async fn each_kind_of_failure_line_has_a_clock_of_its_own() {
         format!("/{PUBLIC_IP}"),
         [
             Route::json(401, r#"{"error":"unknown API key"}"#),
+            Route::json(404, r#"{"error":"not found"}"#),
             Route::json(503, r#"{"rc":"UNAVAILABLE"}"#),
             Route::json(spent.status, spent.body.to_string()),
         ],
@@ -903,7 +911,7 @@ async fn each_kind_of_failure_line_has_a_clock_of_its_own() {
     let (warned, on_warn) = warnings();
     let core = serving(&stub, Options::new().on_error(on_error).on_warn(on_warn)).await;
 
-    for _ in 0..3 {
+    for _ in 0..4 {
         Req::from(PUBLIC_IP).evaluate(&core).await.expect("evaluate");
     }
 

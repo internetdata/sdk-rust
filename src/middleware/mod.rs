@@ -138,11 +138,12 @@ pub struct Options {
 
     /// Where the error-level messages go: a lookup that raised `quota_exceeded`,
     /// a spent quota, the organization's or with no key the address's own (the
-    /// API's `429`, or an answer that is capped), and one that raised
-    /// `unauthorized` or `forbidden`, an API key the API refuses. Each request
-    /// went on without an answer, or was refused under
-    /// [`Options::fail_closed`]. Each of the two is said at most once a minute
-    /// per middleware. Defaults to `eprintln!`.
+    /// API's `429`, or an answer that is capped), one that raised
+    /// `unauthorized` or `forbidden`, an API key the API refuses, and one
+    /// answered `404`, a base URL that names no lookup API. Each request went on
+    /// without an answer, or was refused under [`Options::fail_closed`]. The
+    /// spent quota's line is said at most once a minute per middleware, and the
+    /// other two share a once-a-minute clock. Defaults to `eprintln!`.
     pub on_error: Option<Warn>,
 }
 
@@ -341,7 +342,8 @@ impl Core {
     /// ones: nothing is attached. A spent quota and a refused key are logged at
     /// error level, a network failure, a server error and a rate limit as
     /// warnings, each at most once a minute, and a `bad_request`, which a visitor
-    /// can cause, not at all. What CAN fail is a misconfiguration - a condition naming a
+    /// can cause, not at all, but for a `404`: the base URL names no lookup API,
+    /// which is logged at error level too. What CAN fail is a misconfiguration - a condition naming a
     /// member the plan does not serve, with [`OnMissingField::Fail`].
     pub async fn evaluate(&self, view: &RequestView<'_>) -> Result<Lookup, ConditionError> {
         let ip = (self.selector)(view).unwrap_or_default().trim().to_owned();
@@ -479,6 +481,15 @@ impl Core {
         let outcome = if self.fail_closed { "refused" } else { "let through" };
         match kind {
             ErrorKind::QuotaExceeded => self.log_quota_exceeded(error),
+            // The API answers no address with a 404, so this is a base URL that
+            // names no lookup API, which no visitor causes.
+            ErrorKind::BadRequest if error.status() == Some(404) && due(&self.refused) => {
+                self.say_error(&format!(
+                    "a lookup raised {kind} (HTTP 404): the base URL names no lookup API, so \
+                     requests are not being checked. This one was {outcome}, with nothing \
+                     attached. Check the base URL (logged at most once a minute)."
+                ));
+            }
             ErrorKind::Unauthorized | ErrorKind::Forbidden if due(&self.refused) => {
                 self.say_error(&format!(
                     "a lookup raised {kind}: the API refused this API key, so requests are \
