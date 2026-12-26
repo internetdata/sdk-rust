@@ -1245,3 +1245,19 @@ fn a_condition_that_is_not_an_object_is_refused_rather_than_ignored() {
     assert!(from_json(&json!("is_vpn")).is_err());
     assert!(from_json(&json!([{ "is_vpn": true }, 7])).is_err());
 }
+
+/// A zone is free text a visitor may write, sent with the address, so its 404
+/// says nothing of the base URL. A plain address's does.
+#[tokio::test]
+async fn a_zoned_addresss_404_is_not_taken_for_a_wrong_base_url() {
+    let stub = Stub::start([]).await;
+    let (errors, on_error) = warnings();
+    let core = serving(&stub, Options::new().on_error(on_error)).await;
+
+    let found = Req::from("2606:4700:4700::1111%x/y").evaluate(&core).await.expect("evaluate");
+    assert_eq!(found.error.expect("failed").status(), Some(404));
+    assert!(errors.lock().unwrap().is_empty(), "{:?}", errors.lock().unwrap());
+
+    Req::from(PUBLIC_IP).evaluate(&core).await.expect("evaluate");
+    assert_eq!(*errors.lock().unwrap(), [failed_line("error", "bad_request", false)]);
+}

@@ -389,7 +389,7 @@ impl Core {
         let found = match self.client.lookup_with(&ip, lookup).await {
             Ok(found) => found,
             Err(error) => {
-                self.log_failed_lookup(&error);
+                self.log_failed_lookup(&error, &ip);
                 return Ok(Lookup {
                     blocked: self.fail_closed,
                     ip: Some(ip),
@@ -476,14 +476,17 @@ impl Core {
     /// A failed lookup lets the request through, so each kind worth knowing about
     /// is said, at most once a minute on a clock of its own. No line but the
     /// quota's holds the error's message, and none the address.
-    fn log_failed_lookup(&self, error: &Error) {
+    fn log_failed_lookup(&self, error: &Error, ip: &str) {
         let kind = error.kind();
         let outcome = if self.fail_closed { "refused" } else { "let through" };
         match kind {
             ErrorKind::QuotaExceeded => self.log_quota_exceeded(error),
             // The API answers no address with a 404, so this is a base URL that
-            // names no lookup API, which no visitor causes.
-            ErrorKind::BadRequest if error.status() == Some(404) && due(&self.refused) => {
+            // names no lookup API. A zoned address is sent with its zone, free
+            // text a visitor may write, and a gateway may answer that path 404.
+            ErrorKind::BadRequest
+                if error.status() == Some(404) && !ip.contains('%') && due(&self.refused) =>
+            {
                 self.say_error(&format!(
                     "a lookup raised {kind} (HTTP 404): the base URL names no lookup API, so \
                      requests are not being checked. This one was {outcome}, with nothing \
