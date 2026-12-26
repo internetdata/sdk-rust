@@ -13,7 +13,7 @@ info:
     email: support@internetdata.io
     url: https://internetdata.io
   termsOfService: https://internetdata.io/terms
-  version: 2026.12.24
+  version: 2026.12.25
 servers:
   - url: https://internetdata.io
 tags:
@@ -1583,9 +1583,10 @@ paths:
                     bittorrent: {}
                     place:
                       category: airport
-                      name: Heathrow Airport
+                      name: London Heathrow Airport
                       brand: ''
-                      city: West Drayton
+                      city: London
+                      region: England
                       country: GB
                       iata: LHR
                       confidence: high
@@ -4170,16 +4171,31 @@ components:
           type: number
           format: double
           nullable: true
-          description: The place's own latitude, `null` where it is not known. On the max tier.
+          description: >-
+            The place's latitude, as exact as `coord_precision` says; `null` for a place that moves.
+            On the max tier.
         longitude:
           type: number
           format: double
           nullable: true
-          description: The place's own longitude, `null` where it is not known. On the max tier.
+          description: >-
+            The place's longitude, as exact as `coord_precision` says; `null` for a place that
+            moves. On the max tier.
+        coord_precision:
+          type: string
+          description: >-
+            What `latitude` and `longitude` point at: `place`, the place itself; `address`, its
+            street address; `postal_code` or `city`, the center of either. Empty for a place that
+            moves. On the max tier.
         city:
           type: string
           description: >-
             The place's city, or the range's where the place's is not known; empty for a place that
+            moves.
+        region:
+          type: string
+          description: >-
+            The region (state or province) that city is in, empty where it has none or the place
             moves.
         country:
           type: string

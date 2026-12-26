@@ -53,7 +53,7 @@ if let Some(bot) = result.bot.as_deref() {
 
 `is_ispproxy` and `ispproxy` are on a paid plan that includes them too: an ISP proxy, a proxy server in a datacenter on address space an internet service provider registers or announces, so you can treat it apart from a datacenter proxy. `ispproxy` names the `provider` and the days it was first and last seen, and says how sure we are in `confidence`.
 
-`is_place` is on a paid plan, and `place` on a paid plan that includes it: the address's range serves a place, such as an airport, a hotel or a campus. `place` names its `category`, `name`, `brand`, `city`, `country`, `iata` and `confidence`, and its own point in `latitude` and `longitude`, each an `Option<f64>` that is `None` where the point is not known or your plan does not include it.
+`is_place` is on a paid plan, and `place` on a paid plan that includes it: the address's range serves a place, such as an airport, a hotel or a campus. `place` names its `category`, `name`, `brand`, `city`, `region`, `country`, `iata` and `confidence`, and gives a point in `latitude` and `longitude`, as exact as `coord_precision` says (`place`, `address`, `postal_code` or `city`). Each of the two is an `Option<f64>`, `None` for a place that moves or where your plan does not include it.
 
 Every setting has a default, and `Client::builder()` is where you change one:
 
