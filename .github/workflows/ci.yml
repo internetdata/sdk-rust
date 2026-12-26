@@ -10,9 +10,10 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        # The MSRV the manifest declares, then current stable. Cargo's
-        # MSRV-aware resolver picks different dependency versions for each, so
-        # the floor entry proves the floor rather than just the code.
+        # The MSRV the manifest declares, then current stable. On 1.85 cargo
+        # picks the dependency releases that build there, so that entry proves
+        # the floor. stable takes the newest release of each, as an app that
+        # declares no rust-version does.
         rust: ['1.85', 'stable']
     steps:
       - uses: actions/checkout@v7
@@ -20,6 +21,9 @@ jobs:
         with:
           toolchain: ${{ matrix.rust }}
       - run: cargo test --all-features
+        env:
+          # cargo refuses an empty value, so the floor names its own default.
+          CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS: ${{ matrix.rust == 'stable' && 'allow' || 'fallback' }}
 
   lint:
     runs-on: ubuntu-latest
