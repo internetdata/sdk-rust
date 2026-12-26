@@ -831,3 +831,143 @@ where
 fn set(values: &[impl AsRef<str>]) -> BTreeSet<String> {
     values.iter().map(|value| value.as_ref().to_owned()).collect()
 }
+
+/// One message for every text, so it holds none of what was passed: a visitor
+/// may have written it.
+#[tokio::test]
+async fn text_that_is_no_address_is_refused_with_nothing_sent() {
+    let section = corpus::load().not_addresses;
+    assert!(!section.texts.is_empty(), "{}", section.why);
+    let stub = Stub::start([]).await;
+    let client = stub.client().retries(2).build().expect("build");
+    let fixed = client.lookup("myip").await.expect_err("myip").message();
+    assert!(fixed.starts_with(&section.expect.message_starts), "{fixed}");
+    assert!(fixed.contains("lookup_asn") && fixed.contains("lookup_domain"), "{fixed}");
+
+    for text in &section.texts {
+        let err = client.lookup(text).await.expect_err(text);
+        assert_eq!(err.kind().as_str(), section.expect.kind, "{text:?}");
+        assert_eq!(err.retryable(), section.expect.retryable, "{text:?}");
+        assert_eq!(err.message(), fixed, "{text:?}");
+    }
+    assert_eq!(stub.count(), section.expect.requests);
+}
+
+#[tokio::test]
+async fn a_200_that_is_not_the_answer_is_a_retried_server_error() {
+    let section = corpus::load().unreadable;
+    assert!(!section.cases.is_empty() && !section.controls.is_empty(), "{}", section.why);
+    let served = |text: &str| Route::json(section.status, text);
+
+    for control in &section.controls {
+        let stub = Stub::start([(format!("/{PROBE}"), served(&control.text))]).await;
+        let client = stub.client().retries(0).build().expect("build");
+        client.lookup(PROBE).await.unwrap_or_else(|e| panic!("{}: {e}", control.name));
+    }
+    let mut answered = Vec::new();
+    for case in &section.cases {
+        let stub = Stub::start([(format!("/{PROBE}"), served(&case.text))]).await;
+        let client = stub.client().retries(0).build().expect("build");
+        match client.lookup(PROBE).await {
+            Ok(_) => answered.push(case.name.clone()),
+            Err(err) => {
+                assert_eq!(err.kind().as_str(), section.expect.kind, "{}: {err}", case.name);
+                assert_eq!(err.retryable(), section.expect.retryable, "{}: {err}", case.name);
+                assert_eq!(err.status(), Some(section.status), "{}", case.name);
+            }
+        }
+    }
+    assert!(answered.is_empty(), "read as answers: {answered:?}");
+}
+
+/// Every member of every served answer, at any depth, nulled one at a time.
+/// Only IP Place's point may be `null`.
+#[tokio::test]
+async fn a_null_is_refused_in_every_member_at_every_depth() {
+    const NULLABLE: [&str; 2] = ["/place/latitude", "/place/longitude"];
+    let cases = corpus::load().lookup;
+    let mut answered = Vec::new();
+    let mut nulled = 0;
+    for case in cases.iter().filter(|c| c.status == 200 && c.expect.raises.is_none()) {
+        for pointer in pointers(&case.body) {
+            let mut body = case.body.clone();
+            *body.pointer_mut(&pointer).expect("its own pointer") = Value::Null;
+            let path = match case.call.as_str() {
+                "lookup" => format!("/{}", case.target.as_str().expect("an address")),
+                "lookupAsn" => format!("/asn/{}", case.target),
+                "lookupDomain" => format!("/domain/{}", case.target.as_str().expect("a domain")),
+                other => panic!("the corpus calls {other}"),
+            };
+            let stub = Stub::start([(path, Route::ok(body.to_string()))]).await;
+            let client = stub.client().retries(0).build().expect("build");
+            let outcome = match case.call.as_str() {
+                "lookup" => client.lookup(case.target.as_str().unwrap()).await.map(drop),
+                "lookupAsn" => {
+                    let asn = u32::try_from(case.target.as_u64().expect("an AS")).unwrap();
+                    client.lookup_asn(asn).await.map(drop)
+                }
+                _ => client.lookup_domain(case.target.as_str().unwrap()).await.map(drop),
+            };
+            nulled += 1;
+            match outcome {
+                Ok(()) if NULLABLE.contains(&pointer.as_str()) => {}
+                Ok(()) => answered.push(format!("{} {pointer}", case.name)),
+                Err(err) => {
+                    assert!(!NULLABLE.contains(&pointer.as_str()), "{pointer}: {err}");
+                    assert_eq!(err.kind().as_str(), "server_error", "{pointer}: {err}");
+                }
+            }
+        }
+    }
+    assert!(nulled > 100, "nulled only {nulled} members");
+    assert!(answered.is_empty(), "a null read as an answer: {answered:?}");
+}
+
+/// The JSON pointer of every value below the top one.
+fn pointers(value: &Value) -> Vec<String> {
+    let children: Vec<(String, &Value)> = match value {
+        Value::Object(members) => members
+            .iter()
+            .map(|(name, child)| (name.replace('~', "~0").replace('/', "~1"), child))
+            .collect(),
+        Value::Array(items) => {
+            items.iter().enumerate().map(|(i, child)| (i.to_string(), child)).collect()
+        }
+        _ => Vec::new(),
+    };
+    let mut out = Vec::new();
+    for (name, child) in children {
+        out.push(format!("/{name}"));
+        out.extend(pointers(child).into_iter().map(|below| format!("/{name}{below}")));
+    }
+    out
+}
+
+#[tokio::test]
+async fn retry_after_is_read_as_the_corpus_says() {
+    let section = corpus::load().retry_after;
+    assert!(!section.cases.is_empty(), "{}", section.why);
+    for case in &section.cases {
+        let route = Route::json(section.status, section.body.to_string())
+            .header("Retry-After", &case.value);
+        let stub = Stub::start([(format!("/{PROBE}"), route)]).await;
+        let client = stub.client().retries(1).build().expect("build");
+
+        let started = std::time::Instant::now();
+        let outcome = tokio::time::timeout(Duration::from_secs(10), client.lookup(PROBE)).await;
+        let err = outcome.expect("slept as given").expect_err(&case.value);
+        let waited = started.elapsed();
+
+        let (kind, requests) = match case.expect.as_str() {
+            "wait" | "backoff" => ("rate_limited", 2),
+            "quota" => ("quota_exceeded", 1),
+            other => panic!("the corpus expects {other}"),
+        };
+        assert_eq!(err.kind().as_str(), kind, "{:?}", case.value);
+        assert_eq!(stub.count(), requests, "{:?}", case.value);
+        if case.expect == "backoff" {
+            // The first backoff is 250 ms.
+            assert!(waited >= Duration::from_millis(250), "{:?}: {waited:?}", case.value);
+        }
+    }
+}

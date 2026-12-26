@@ -26,6 +26,11 @@ pub struct Corpus {
     pub ipv4_mapped: Vec<MappedCase>,
     #[serde(rename = "ipv6Spellings")]
     pub ipv6_spellings: Vec<SpellingCase>,
+    #[serde(rename = "notAddresses")]
+    pub not_addresses: NotAddresses,
+    #[serde(rename = "retryAfter")]
+    pub retry_after: RetryAfter,
+    pub unreadable: Unreadable,
     pub lookup: Vec<LookupCase>,
     pub batch: Vec<BatchCase>,
     pub bogons: Bogons,
@@ -75,6 +80,67 @@ pub struct CrawlerAgents {
     pub terms: Vec<String>,
     pub crawlers: Vec<String>,
     pub others: Vec<String>,
+}
+
+/// Text that is no IP address, which `lookup` refuses with nothing sent.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NotAddresses {
+    pub why: String,
+    pub expect: NotAddressExpect,
+    pub texts: Vec<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NotAddressExpect {
+    pub kind: String,
+    pub retryable: bool,
+    pub requests: usize,
+    #[serde(rename = "messageStarts")]
+    pub message_starts: String,
+}
+
+/// `Retry-After` values on a 429, and what each comes to.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RetryAfter {
+    pub why: String,
+    pub status: u16,
+    pub body: Value,
+    pub cases: Vec<RetryAfterCase>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RetryAfterCase {
+    pub value: String,
+    pub expect: String,
+}
+
+/// Bodies served with a 200 that are no answer, and ones that are.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Unreadable {
+    pub why: String,
+    pub status: u16,
+    pub expect: UnreadableExpect,
+    pub controls: Vec<ServedText>,
+    pub cases: Vec<ServedText>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct UnreadableExpect {
+    pub kind: String,
+    pub retryable: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ServedText {
+    pub name: String,
+    pub text: String,
 }
 
 /// What a bogon is answered with, before its address is filled in.
