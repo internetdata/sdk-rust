@@ -1993,3 +1993,22 @@ async fn a_capped_as_and_domain_carry_their_own_answers() {
         assert_eq!(stub.count(), 1, "{}: a capped answer was retried", case.name);
     }
 }
+
+/// A batch sends what it is given, and an entry the answer leaves out or garbles
+/// is named by its key alone: the text may be a visitor's.
+#[tokio::test]
+async fn a_batch_entrys_error_does_not_repeat_the_text_asked_about() {
+    let stub = Stub::start([]).await;
+    let text = "x\nforged log line";
+    let body = serde_json::json!({ "results": { "y forged": 1 }, "errors": {} }).to_string();
+    stub.sequence("/batch", [Route::ok(body)]);
+    let client = stub.client().retries(0).build().expect("build");
+
+    let answers = client.lookup_batch([text, "y forged"], BatchOptions::new()).await;
+
+    for (key, answer) in answers {
+        let err = answer.expect_err(&key);
+        assert_eq!(err.kind(), ErrorKind::ServerError, "{err}");
+        assert!(!err.to_string().contains("forged"), "{err}");
+    }
+}
