@@ -950,3 +950,56 @@ fn assert_timed_out(call: &str, err: &Error) {
     assert!(err.retryable(), "{call}: a timeout is worth another attempt");
     assert!(err.message().contains("timed out"), "{call}: {}", err.message());
 }
+
+/// A user and password written into the base URL are sent, and reach nothing the
+/// crate prints or a link for a visitor's browser.
+#[tokio::test]
+async fn a_login_in_the_base_url_is_never_printed() {
+    let stub = Stub::start([("/8.8.8.8".to_owned(), Route::ok(support::answer("8.8.8.8")))]).await;
+    let base = stub.base_url.replace("//", "//someone:hunter2@");
+    let builder = Client::builder().base_url(&base).api_key(support::KEY);
+    let mut printed = vec![format!("{builder:?}")];
+    let client = builder.build().expect("build");
+
+    client.lookup("8.8.8.8").await.expect("lookup");
+    let sent = stub.requests();
+    assert!(
+        sent[0].headers.iter().any(|(_, value)| value == "Basic c29tZW9uZTpodW50ZXIy"),
+        "the login is still sent: {:?}",
+        sent[0].headers
+    );
+
+    let url = client
+        .oauth()
+        .authorization_url("id", "https://a.example/callback", "challenge")
+        .expect("url");
+    assert!(url.starts_with(&format!("{}/oauth/authorize?", stub.base_url)), "{url}");
+    printed.extend([
+        url,
+        format!("{client:?}"),
+        format!("{:?}", client.oauth()),
+        format!("{:?}", client.database()),
+    ]);
+    // One the builder refuses is not quoted back, parsed or not.
+    for bad in [
+        "https://someone:hunter2@exa mple",
+        "https://someone:hunter2@host:99999",
+        "someone:hunter2@api.example.com",
+    ] {
+        let builder = Client::builder().base_url(bad);
+        printed.push(format!("{builder:?}"));
+        let err = builder.build().expect_err(bad);
+        printed.extend([err.to_string(), format!("{err:?}")]);
+    }
+    for text in printed {
+        assert!(!text.contains("hunter2") && !text.contains("someone"), "{text}");
+    }
+
+    // A page served as a 200 on the download link is still an outage, not a
+    // redirect the client followed.
+    stub.route(DOWNLOAD, Route::ok("<html>"));
+    let plain = Client::builder().base_url(&base).retries(0).build().expect("build");
+    let outcome = plain.database().download_url("bogon_ip_v1", DatabaseFormat::Csvgz).await;
+    let err = outcome.expect_err("a page");
+    assert_eq!(err.kind(), ErrorKind::ServerError, "{err}");
+}

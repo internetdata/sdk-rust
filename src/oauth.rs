@@ -13,7 +13,7 @@ use sha2::{Digest, Sha256};
 
 use crate::client::{Client, with_retry};
 use crate::error::{Error, ErrorKind, kind_for_status};
-use crate::transport::Answer;
+use crate::transport::{Answer, without_userinfo};
 
 const METADATA_PATH: &str = "/.well-known/oauth-authorization-server";
 const DEVICE_AUTHORIZATION_PATH: &str = "/oauth/device_authorization";
@@ -261,7 +261,10 @@ impl<'a> OauthApi<'a> {
                 params.push((name, value));
             }
         }
-        let mut url = format!("{}{AUTHORIZE_PATH}", self.client.transport().oauth_base_url());
+        // A visitor's browser opens this, so it carries no user or password
+        // written into the base URL.
+        let base = without_userinfo(self.client.transport().oauth_base_url());
+        let mut url = format!("{base}{AUTHORIZE_PATH}");
         for (i, (name, value)) in params.iter().enumerate() {
             url.push(if i == 0 { '?' } else { '&' });
             url.push_str(name);

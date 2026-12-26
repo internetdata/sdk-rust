@@ -634,12 +634,19 @@ pub struct ClientBuilder {
     http_client: Option<reqwest::Client>,
 }
 
-// Written out so a setup printed into a log never shows the key.
+/// A base URL as the builder prints or quotes it: one holding an `@` may hold a
+/// password, and may not even parse, so none of it is shown.
+fn shown(base_url: &str) -> &str {
+    if base_url.contains('@') { "[set]" } else { base_url }
+}
+
+// Written out so a setup printed into a log never shows the key, or a password
+// in the base URL.
 impl std::fmt::Debug for ClientBuilder {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ClientBuilder")
             .field("api_key", &self.api_key.as_ref().map(|_| "[redacted]"))
-            .field("base_url", &self.base_url)
+            .field("base_url", &self.base_url.as_deref().map(shown))
             .field("cache_capacity", &self.cache_capacity)
             .field("cache_ttl", &self.cache_ttl)
             .field("cache_off", &self.cache_off)
@@ -744,9 +751,10 @@ impl ClientBuilder {
     pub fn build(self) -> Result<Client, Error> {
         let base_url = self.base_url.unwrap_or_else(|| DEFAULT_BASE_URL.to_owned());
         let parsed = reqwest::Url::parse(&base_url)
-            .map_err(|e| Error::Config(format!("base url {base_url:?}: {e}")))?;
+            .map_err(|e| Error::Config(format!("base url {:?}: {e}", shown(&base_url))))?;
         if !parsed.has_host() {
-            return Err(Error::Config(format!("base url {base_url:?} needs a scheme and a host")));
+            let url = shown(&base_url);
+            return Err(Error::Config(format!("base url {url:?} needs a scheme and a host")));
         }
         let concurrency = self.concurrency.unwrap_or(DEFAULT_CONCURRENCY);
         if concurrency == 0 {

@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::time::Duration;
 
 use chrono::TimeZone;
@@ -13,7 +14,7 @@ use crate::error::{Error, ErrorKind, kind_for_status};
 /// headers, so a 429's `Retry-After` is unreachable, and its
 /// `download_database_v2` is typed `Result<(), _>`, discarding the 302 whose
 /// `Location` is that endpoint's entire answer.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub(crate) struct Transport {
     http: reqwest::Client,
     base_url: String,
@@ -22,6 +23,33 @@ pub(crate) struct Transport {
     /// `Bearer <key>`, built once from the key's UTF-8 bytes and marked
     /// sensitive; `None` sends no `Authorization` at all.
     authorization: Option<HeaderValue>,
+}
+
+// Written out so a client printed into a log never shows a user or password
+// written into its base URL.
+impl std::fmt::Debug for Transport {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Transport")
+            .field("http", &self.http)
+            .field("base_url", &without_userinfo(&self.base_url))
+            .field("oauth_base_url", &without_userinfo(&self.oauth_base_url))
+            .field("authorization", &self.authorization)
+            .finish()
+    }
+}
+
+/// `url` without a user and password written into it, for what is printed or
+/// handed to a visitor's browser. The requests keep them.
+pub(crate) fn without_userinfo(url: &str) -> Cow<'_, str> {
+    match reqwest::Url::parse(url) {
+        Ok(mut parsed) if !parsed.username().is_empty() || parsed.password().is_some() => {
+            // Both succeed on a URL with a host, which only such a one has.
+            let _ = parsed.set_username("");
+            let _ = parsed.set_password(None);
+            Cow::Owned(parsed.as_str().trim_end_matches('/').to_owned())
+        }
+        _ => Cow::Borrowed(url),
+    }
 }
 
 impl Transport {
@@ -129,7 +157,10 @@ impl Transport {
     fn answered_from(&self, path: &str, response: &reqwest::Response) -> bool {
         let mut url = response.url().clone();
         url.set_query(None);
-        reqwest::Url::parse(&format!("{}{}", self.base_url, path)).is_ok_and(|sent| sent == url)
+        // reqwest moves a user and password out of the URL into a header, so
+        // the URL an answer came from never holds them.
+        let sent = format!("{}{}", without_userinfo(&self.base_url), path);
+        reqwest::Url::parse(&sent).is_ok_and(|sent| sent == url)
     }
 
     /// A GET to an absolute URL carrying NO credential, for a presigned link
