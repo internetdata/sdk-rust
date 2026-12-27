@@ -2,6 +2,15 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.2.2 are described by their release commits.
 
+## 4.8.1 - 2026-12-27
+
+### Fixes
+
+- Middleware: read four more crawlers' names ([`fe37528`](https://github.com/internetdata/sdk-rust/commit/fe375282eca57fc0f98e8f60925107977393531b))
+- Middleware: ignore an any-of entry that names nothing ([`641b77b`](https://github.com/internetdata/sdk-rust/commit/641b77b3a5fc8000b63e46715841d7fe3caed8fa))
+- Send a base URL's login in place of the API key, not beside it ([`4e7fa2d`](https://github.com/internetdata/sdk-rust/commit/4e7fa2d1c92b6539cbba3ddc7bb7df08eef4597a))
+- Keep a base URL's login off the OAuth host when it is another one ([`9e576d0`](https://github.com/internetdata/sdk-rust/commit/9e576d06eb094e6c12713497104d515ac8ed4149))
+
 ## 4.8.0 - 2026-12-26
 
 ### Features
