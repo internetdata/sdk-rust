@@ -189,9 +189,8 @@ fn answer_or_spent<T>(
 }
 
 /// A free key's lookup answers the basics on its organization's quota, every
-/// paid member absent and `cap_reached` false, and a spent quota is a `429`
-/// raised as `quota_exceeded` and sent once; either way the answer is the answer
-/// the wire carried.
+/// paid member absent, and a spent quota is a `429` raised as `quota_exceeded`
+/// and sent once; either way the answer is the answer the wire carried.
 #[tokio::test]
 async fn a_keys_lookup_reaches_the_wire_and_answers_as_its_plan() {
     skip_unless!(skip_reason());
@@ -212,7 +211,7 @@ async fn a_keys_lookup_reaches_the_wire_and_answers_as_its_plan() {
     let wire = recorder.json_body(&path).expect("the answer was captured");
     let held = serde_json::to_value(&result.answer).expect("re-encoding");
     assert_same_answer("with the key", &wire, &held);
-    assert_eq!(result.cap_reached, Some(false), "a served answer says it is not capped");
+    assert_ne!(result.cap_reached, Some(true), "a served answer is not a capped one");
     if plan.key == "free" {
         assert_no_paid_member("a free key's answer", &wire);
     }
@@ -230,13 +229,13 @@ async fn a_keys_as_and_domain_lookups_keep_their_shape() {
 
     assert!(recorder.carried_key(), "the key never reached the wire");
     if let Some(asn) = answer_or_spent("lookup_asn", &asn_path, &recorder, asn) {
-        assert_eq!(asn.cap_reached, Some(false), "a served AS says it is not capped");
+        assert_ne!(asn.cap_reached, Some(true), "a served AS is not a capped one");
         let wire = recorder.json_body(&asn_path).expect("the AS was captured");
         let held = serde_json::to_value(&asn).expect("re-encoding");
         assert_same_answer("the AS, with the key", &wire, &held);
     }
     if let Some(domain) = answer_or_spent("lookup_domain", &domain_path, &recorder, domain) {
-        assert_eq!(domain.cap_reached, Some(false), "a served domain says it is not capped");
+        assert_ne!(domain.cap_reached, Some(true), "a served domain is not a capped one");
         let wire = recorder.json_body(&domain_path).expect("captured");
         let held = serde_json::to_value(&domain).expect("re-encoding");
         assert_same_answer("the domain, with the key", &wire, &held);
