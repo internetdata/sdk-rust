@@ -1003,3 +1003,65 @@ async fn a_login_in_the_base_url_is_never_printed() {
     let err = outcome.expect_err("a page");
     assert_eq!(err.kind(), ErrorKind::ServerError, "{err}");
 }
+
+/// A request carries one `Authorization` header. A client with an API key and a
+/// login in its base URL sent two, the login's `Basic` and then the key's
+/// `Bearer`; the login goes alone.
+#[tokio::test]
+async fn a_login_in_the_base_url_goes_in_the_keys_place() {
+    let stub = Stub::start([
+        ("/8.8.8.8".to_owned(), Route::ok(support::answer("8.8.8.8"))),
+        (LIST.to_owned(), Route::ok(r#"{"databases":[]}"#)),
+        (DOWNLOAD.to_owned(), Route::json(302, "").header("location", "https://a.example/file")),
+    ])
+    .await;
+
+    for (login, basic) in
+        [("someone:hunter2", "Basic c29tZW9uZTpodW50ZXIy"), ("token", "Basic dG9rZW46")]
+    {
+        let base = stub.base_url.replace("//", &format!("//{login}@"));
+        let client = stub.client().base_url(base).build().expect("build");
+        let before = stub.count();
+        client.lookup("8.8.8.8").await.expect("lookup");
+        client.lookup_batch(["8.8.4.4"]).await;
+        client.database().list().await.expect("list");
+        client
+            .database()
+            .download_url("bogon_ip_v1", DatabaseFormat::Csvgz)
+            .await
+            .expect("link");
+
+        let calls = stub.requests().split_off(before);
+        assert_eq!(calls.len(), 4, "{login}");
+        for call in calls {
+            let sent: Vec<&str> = call
+                .headers
+                .iter()
+                .filter(|(name, _)| name == "authorization")
+                .map(|(_, value)| value.as_str())
+                .collect();
+            assert_eq!(sent, [basic], "{login}: {} {}", call.method, call.path);
+        }
+    }
+}
+
+/// A redirect to another origin never carries the login, through a caller's own
+/// client that follows one.
+#[tokio::test]
+async fn a_redirect_to_another_origin_carries_no_login() {
+    let ip = "8.8.8.8";
+    let other = Stub::start([(format!("/{ip}"), Route::ok(support::answer(ip)))]).await;
+    let moved = Route::json(302, "").header("location", &format!("{}/{ip}", other.base_url));
+    let stub = Stub::start([(format!("/{ip}"), moved)]).await;
+    let client = stub
+        .client()
+        .base_url(stub.base_url.replace("//", "//someone:hunter2@"))
+        .http_client(reqwest::Client::new())
+        .build()
+        .expect("build");
+
+    client.lookup(ip).await.expect("lookup");
+
+    assert!(stub.requests()[0].header("authorization").is_some(), "the origin is sent it");
+    assert_eq!(other.requests()[0].header("authorization"), None);
+}
