@@ -1261,3 +1261,107 @@ async fn a_zoned_addresss_404_is_not_taken_for_a_wrong_base_url() {
     Req::from(PUBLIC_IP).evaluate(&core).await.expect("evaluate");
     assert_eq!(*errors.lock().unwrap(), [failed_line("error", "bad_request", false)]);
 }
+
+/// One web server, every member a row carries.
+fn web_server(port: u16) -> serde_json::Value {
+    json!({
+        "web": [{
+            "port": port, "tls_ok": true, "session_ok": true, "status_code": 200, "server": "nginx",
+            "location": "", "title": "", "cert_subject_cn": "", "cert_subject_o": "",
+            "cert_issuer_dn": "", "cert_browser_trusted": false, "tls_version": "TLSv1.3",
+            "first_seen": "2026-12-01", "last_seen": "2026-12-20",
+        }]
+    })
+}
+
+/// An entry of a member's any-of list that names nothing is ignored. Through
+/// 4.8.0 one that was an object naming nothing, a list holding one, or a bound
+/// with no end set matched anything, so `{"web": [{"port": 443}, {"port": null}]}`
+/// refused an address whose only web server was on port 80.
+#[tokio::test]
+async fn an_any_of_entry_that_names_nothing_is_ignored() {
+    let other = "45.83.91.2";
+    let stub =
+        Stub::start([answer(PUBLIC_IP, web_server(80)), answer(other, web_server(443))]).await;
+    let mut cases: Vec<(String, Vec<Condition>)> = [
+        json!({ "web": [{ "port": 443 }, { "port": null }] }),
+        json!({ "web": [{ "port": 443 }, { "port": false }] }),
+        json!({ "web": [{ "port": 443 }, { "port": [] }] }),
+        json!({ "web": [{ "port": 443 }, { "port": [null, false] }] }),
+        json!({ "web": [{ "port": 443 }, {}] }),
+        json!({ "web": [{ "port": 443 }, []] }),
+        json!({ "web": [{ "port": 443 }, null] }),
+        json!({ "web": [{ "port": 443 }, false] }),
+        json!({ "web": [[{ "port": null }], { "port": 443 }] }),
+        json!({ "web": [[{}, { "port": 443 }]] }),
+        json!({ "web": { "port": [443, {}] } }),
+        json!({ "web": { "port": [443, [{}]] } }),
+    ]
+    .into_iter()
+    .map(|raw| (raw.to_string(), from_json(&raw).expect("a readable condition")))
+    .collect();
+    // JSON cannot write a bound with no end set, and code can.
+    let ports = Value::AnyOf(vec![Value::from(443), Value::Bound(Bound::default())]);
+    cases.push((
+        "a bound with no end set".to_owned(),
+        vec![Condition::from([("web", Condition::new().with("port", ports))])],
+    ));
+
+    let mut failed = Vec::new();
+    for (name, condition) in cases {
+        let core = serving(&stub, Options::new().block_condition(condition)).await;
+        let on_80 = Req::from(PUBLIC_IP).evaluate(&core).await.expect("evaluate");
+        assert!(on_80.result.is_some(), "{name}: {:?}", on_80.error);
+        let on_443 = Req::from(other).evaluate(&core).await.expect("evaluate");
+        if on_80.blocked {
+            failed.push(format!("{name}: refused an address serving only port 80"));
+        }
+        if !on_443.blocked {
+            failed.push(format!("{name}: let an address serving port 443 through"));
+        }
+    }
+    assert!(failed.is_empty(), "{failed:#?}");
+}
+
+/// A `false` entry of a flag's any-of list is ignored too, so `[true, false]`
+/// refuses on a true flag alone.
+#[tokio::test]
+async fn a_false_entry_of_a_flags_any_of_list_is_ignored() {
+    let other = "45.83.91.2";
+    let stub = Stub::start([
+        answer(PUBLIC_IP, json!({ "is_vpn": false })),
+        answer(other, json!({ "is_vpn": true })),
+    ])
+    .await;
+    let condition = from_json(&json!({ "is_vpn": [true, false] })).expect("a readable condition");
+    let core = serving(&stub, Options::new().block_condition(condition)).await;
+    assert!(!Req::from(PUBLIC_IP).evaluate(&core).await.expect("evaluate").blocked);
+    assert!(Req::from(other).evaluate(&core).await.expect("evaluate").blocked);
+}
+
+/// A condition left with nothing once those entries are ignored is refused.
+#[test]
+fn a_condition_of_entries_that_name_nothing_is_refused_when_it_is_built() {
+    let mut cases: Vec<Vec<Condition>> = [
+        json!({ "web": [{ "port": null }] }),
+        json!({ "web": [{}] }),
+        json!({ "web": [] }),
+        json!({ "web": [null, false] }),
+        json!({ "web": [[{ "port": null }], {}] }),
+        json!({ "web": { "port": [{}] } }),
+        json!([{ "is_vpn": true }, { "web": [{ "port": null }] }]),
+    ]
+    .into_iter()
+    .map(|raw| from_json(&raw).expect("a readable condition"))
+    .collect();
+    let empty = Value::AnyOf(vec![Value::Bound(Bound::default())]);
+    cases.push(vec![Condition::new().with("web", Condition::new().with("port", empty))]);
+
+    for condition in cases {
+        let shown = format!("{condition:?}");
+        let Err(err) = Core::new(Options::new().api_key("k").block_condition(condition)) else {
+            panic!("{shown}: built");
+        };
+        assert!(err.to_string().contains("constrains nothing"), "{shown}: {err}");
+    }
+}

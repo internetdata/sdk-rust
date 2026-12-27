@@ -78,7 +78,9 @@ pub enum Value {
     Bool(bool),
     Text(String),
     Number(f64),
-    /// Any of these. `vec!["high", "medium"]` converts into it.
+    /// Any of these. `vec!["high", "medium"]` converts into it. An entry that
+    /// names nothing (`false`, [`Value::Null`], an empty condition or list, a
+    /// bound with no end set) is ignored.
     AnyOf(Vec<Value>),
     Bound(Bound),
     Nested(Condition),
@@ -161,7 +163,8 @@ value_from_number!(i8, i16, i32, u8, u16, u32, f32, f64);
 ///
 /// A member set to `false` or [`Value::Null`] is ignored entirely - a condition
 /// states the positive signals you act on, so there is no way to write "block
-/// when this is false", which would otherwise read as blocking everybody.
+/// when this is false", which would otherwise read as blocking everybody. An
+/// entry of a member's any-of list that names nothing is ignored the same way.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Condition(IndexMap<String, Value>);
 
@@ -422,7 +425,10 @@ fn matches_value(want: &Value, got: Option<&Json>) -> bool {
         return elements.iter().any(|element| matches_value(want, Some(element)));
     }
     match want {
-        Value::AnyOf(entries) => entries.iter().any(|entry| matches_value(entry, got)),
+        // An entry naming nothing is skipped: it would match anything.
+        Value::AnyOf(entries) => {
+            entries.iter().any(|entry| constraints(entry) > 0 && matches_value(entry, got))
+        }
         Value::Nested(nested) => got.is_some() && matches_object(nested, got),
         Value::Bound(bound) => got.and_then(Json::as_f64).is_some_and(|n| bound.holds(n)),
         // Providers are lowercase slugs and countries uppercase codes on the
