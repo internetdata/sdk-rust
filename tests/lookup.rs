@@ -1485,6 +1485,37 @@ async fn an_oauth_request_names_the_apex_and_a_lookup_the_api_host() {
     );
 }
 
+/// A login in the base URL was written for the API host, so an OAuth request to
+/// the apex carries none of it.
+#[tokio::test]
+async fn a_login_for_the_api_host_is_not_sent_to_the_apex() {
+    let stub =
+        Stub::start([served("146.70.116.130"), ("/oauth/revoke".to_owned(), Route::ok(""))]).await;
+    let port = stub.base_url.rsplit(':').next().expect("a port").to_owned();
+    let local = std::net::SocketAddr::from(([127, 0, 0, 1], 0));
+    let http = reqwest::Client::builder()
+        .resolve("api.example.test", local)
+        .resolve("example.test", local)
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .expect("http client");
+    let client = Client::builder()
+        .base_url(format!("http://someone:hunter2@api.example.test:{port}"))
+        .http_client(http)
+        .build()
+        .expect("build");
+
+    client.lookup("146.70.116.130").await.expect("lookup");
+    client.oauth().revoke("cid", "token").await.expect("revoke");
+
+    let sent: Vec<(String, bool)> = stub
+        .requests()
+        .iter()
+        .map(|call| (call.path.clone(), call.header("authorization").is_some()))
+        .collect();
+    assert_eq!(sent, [("/146.70.116.130".to_owned(), true), ("/oauth/revoke".to_owned(), false)]);
+}
+
 /// Awaits a call that must fail, and how long it took to.
 async fn stalled<T: std::fmt::Debug>(
     call: impl Future<Output = Result<T, Error>>,

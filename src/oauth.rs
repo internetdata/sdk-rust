@@ -67,7 +67,8 @@ pub(crate) fn authorization_server(base_url: &str) -> String {
     if url.set_host(Some(&apex)).is_err() {
         return base_url.to_owned();
     }
-    url.as_str().trim_end_matches('/').to_owned()
+    // A login was written for the API's host, and the apex is another one.
+    without_userinfo(url.as_str()).trim_end_matches('/').to_owned()
 }
 
 impl<'a> OauthApi<'a> {
