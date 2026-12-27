@@ -6,7 +6,9 @@ mod support;
 
 use std::time::{Duration, Instant};
 
-use internetdata::{Client, DatabaseFormat, Error, ErrorKind, LicenseType, Outcome, Standing};
+use internetdata::{
+    BatchOptions, Client, DatabaseFormat, Error, ErrorKind, LicenseType, Outcome, Standing,
+};
 use support::{KEY, Route, Stub};
 
 const LIST: &str = "/api/v2/database/list";
@@ -1006,7 +1008,8 @@ async fn a_login_in_the_base_url_is_never_printed() {
 
 /// A request carries one `Authorization` header. A client with an API key and a
 /// login in its base URL sent two, the login's `Basic` and then the key's
-/// `Bearer`; the login goes alone.
+/// `Bearer`; the login goes alone. One that cannot be decoded makes no header,
+/// so the key still goes.
 #[tokio::test]
 async fn a_login_in_the_base_url_goes_in_the_keys_place() {
     let stub = Stub::start([
@@ -1016,20 +1019,19 @@ async fn a_login_in_the_base_url_goes_in_the_keys_place() {
     ])
     .await;
 
-    for (login, basic) in
-        [("someone:hunter2", "Basic c29tZW9uZTpodW50ZXIy"), ("token", "Basic dG9rZW46")]
-    {
+    let bearer = format!("Bearer {KEY}");
+    for (login, header) in [
+        ("someone:hunter2", "Basic c29tZW9uZTpodW50ZXIy"),
+        ("token", "Basic dG9rZW46"),
+        ("%E9:pw", bearer.as_str()),
+    ] {
         let base = stub.base_url.replace("//", &format!("//{login}@"));
         let client = stub.client().base_url(base).build().expect("build");
         let before = stub.count();
         client.lookup("8.8.8.8").await.expect("lookup");
-        client.lookup_batch(["8.8.4.4"]).await;
+        client.lookup_batch(["8.8.4.4"], BatchOptions::new()).await;
         client.database().list().await.expect("list");
-        client
-            .database()
-            .download_url("bogon_ip_v1", DatabaseFormat::Csvgz)
-            .await
-            .expect("link");
+        client.database().download_url("bogon_ip_v1", DatabaseFormat::Csvgz).await.expect("link");
 
         let calls = stub.requests().split_off(before);
         assert_eq!(calls.len(), 4, "{login}");
@@ -1040,7 +1042,7 @@ async fn a_login_in_the_base_url_goes_in_the_keys_place() {
                 .filter(|(name, _)| name == "authorization")
                 .map(|(_, value)| value.as_str())
                 .collect();
-            assert_eq!(sent, [basic], "{login}: {} {}", call.method, call.path);
+            assert_eq!(sent, [header], "{login}: {} {}", call.method, call.path);
         }
     }
 }

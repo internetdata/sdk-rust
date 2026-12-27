@@ -61,8 +61,13 @@ impl Transport {
         authorization: Option<HeaderValue>,
     ) -> Self {
         // reqwest makes a Basic header from a login in the base URL, and the
-        // key's would go beside it, so the login goes in the key's place.
-        let authorization = authorization.filter(|_| without_userinfo(&base_url) == base_url);
+        // key's would go beside it, so the login goes in the key's place. reqwest
+        // itself is asked, since it makes none from a login it cannot decode.
+        let login = http
+            .get(&base_url)
+            .build()
+            .is_ok_and(|request| request.headers().contains_key(AUTHORIZATION));
+        let authorization = authorization.filter(|_| !login);
         Self { http, base_url, oauth_base_url, authorization }
     }
 

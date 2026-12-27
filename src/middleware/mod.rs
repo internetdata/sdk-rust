@@ -96,6 +96,8 @@ pub struct Options {
 
     pub api_key: Option<String>,
 
+    /// A user and password written into it are sent in place of
+    /// [`Options::api_key`], as [`crate::ClientBuilder::base_url`] says.
     pub base_url: Option<String>,
 
     /// How long a lookup may hold the request. Ignored when `client` is set.
