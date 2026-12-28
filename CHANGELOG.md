@@ -2,6 +2,20 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.2.2 are described by their release commits.
 
+## 4.9.0 - 2026-12-28
+
+### Features
+
+- Read how a residential or mobile proxy matched: address or block ([`3cfe431`](https://github.com/internetdata/sdk-rust/commit/3cfe431b2a2f90ac0df6855af1c0fa77b5be71e2))
+
+### Fixes
+
+- Keep over-long batch lines from failing the addresses sent with them ([`4ba3a10`](https://github.com/internetdata/sdk-rust/commit/4ba3a1097bc4973d005ad26ba90bf2825110f10f))
+- Send the API key, not a login in the base URL, when both are set ([`7ebb107`](https://github.com/internetdata/sdk-rust/commit/7ebb1075d4a662df2ef11abf147d2295753071b7))
+- Call a page on the download link an outage, whatever login the base URL holds ([`ed37013`](https://github.com/internetdata/sdk-rust/commit/ed3701373adc697604e19ff7df0ef65528441761))
+- Never hand back a download link that is no whole http(s) URL ([`432a9c6`](https://github.com/internetdata/sdk-rust/commit/432a9c6254078a28015c31dadd488b1f6eea5e49))
+- Middleware: recognize five more crawlers ([`a036bb3`](https://github.com/internetdata/sdk-rust/commit/a036bb32a218befa1a41dff651bec024ba0f9942))
+
 ## 4.8.1 - 2026-12-27
 
 ### Fixes
