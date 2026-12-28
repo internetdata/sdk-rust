@@ -163,10 +163,15 @@ impl Transport {
     fn answered_from(&self, path: &str, response: &reqwest::Response) -> bool {
         let mut url = response.url().clone();
         url.set_query(None);
-        // reqwest moves a user and password out of the URL into a header, so
-        // the URL an answer came from never holds them.
-        let sent = format!("{}{}", without_userinfo(&self.base_url), path);
-        reqwest::Url::parse(&sent).is_ok_and(|sent| sent == url)
+        // Compared without a login: reqwest moves one out of the URL into a
+        // header, but for one it cannot decode, which the answer's URL holds.
+        let bare = |mut url: reqwest::Url| {
+            let _ = url.set_username("");
+            let _ = url.set_password(None);
+            url
+        };
+        reqwest::Url::parse(&format!("{}{}", self.base_url, path))
+            .is_ok_and(|sent| bare(sent) == bare(url))
     }
 
     /// A GET to an absolute URL carrying NO credential, for a presigned link

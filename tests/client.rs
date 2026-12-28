@@ -1049,6 +1049,23 @@ async fn the_key_goes_rather_than_a_login_in_the_base_url() {
     }
 }
 
+/// reqwest leaves a login it cannot decode in the URL, so a page on the download
+/// link is compared without it either way.
+#[tokio::test]
+async fn a_page_on_the_download_link_is_an_outage_with_a_login_that_cannot_be_decoded() {
+    let stub = Stub::start([(DOWNLOAD.to_owned(), Route::ok("<html>"))]).await;
+    let base = stub.base_url.replace("//", "//%E9:pw@");
+    for builder in [stub.anonymous(), stub.client()] {
+        let client = builder.base_url(&base).retries(0).build().expect("build");
+
+        let outcome = client.database().download_url("bogon_ip_v1", DatabaseFormat::Csvgz).await;
+
+        let err = outcome.expect_err("a page");
+        assert_eq!(err.kind(), ErrorKind::ServerError, "{err}");
+        assert_eq!(err.status(), Some(200), "{err}");
+    }
+}
+
 /// A redirect to another origin never carries the login, through a caller's own
 /// client that follows one.
 #[tokio::test]
