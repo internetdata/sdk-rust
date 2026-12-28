@@ -120,6 +120,7 @@ use generated::models;
 pub use models::database::LicenseType;
 pub use models::download::Outcome;
 pub use models::ispproxy_detail::Confidence as IspproxyConfidence;
+pub use models::proxy_detail::Match as ProxyMatch;
 pub use models::user_agent_verdict::Verdict;
 pub use models::{
     AbuseContact, Asn, BitTorrentDetail, BotDetail, CarrierDetail, ClassDetail, Company,

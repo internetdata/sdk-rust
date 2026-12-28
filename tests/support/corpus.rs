@@ -54,7 +54,7 @@ impl Corpus {
 /// A closed vocabulary in an answer is the API's to extend: each case serves an
 /// answer carrying a value no published list holds, and the call must hand it
 /// back as served. `call` names the call that reads it (`myEntitlement`,
-/// `listDatabases`, `listDownloads`) and each `expect` key is a path through the
+/// `listDatabases`, `listDownloads`, `lookup`) and each `expect` key is a path through the
 /// answer's wire names, a number indexing a list.
 #[derive(Deserialize)]
 pub struct Vocabulary {
@@ -67,6 +67,9 @@ pub struct VocabularyCase {
     pub name: String,
     pub why: String,
     pub call: String,
+    /// What a `lookup` case asks about.
+    #[serde(default)]
+    pub target: Option<String>,
     pub answer: Value,
     pub expect: serde_json::Map<String, Value>,
 }

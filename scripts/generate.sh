@@ -139,6 +139,9 @@ fi
 # generator drops on the way to a Rust field. Each is marked `#[deprecated]`,
 # naming the member that replaces it; the generated `new()` still names the
 # field, so it allows the lint. A field in another shape stops the script.
+# `cap_reached`, deprecated by spec 2026.12.27.2, is left unmarked: the
+# attribute would fail a `deny(warnings)` build that reads it, which a minor
+# may not.
 for entry in lookup_response:hosted_domains:reverse_ip asn_lookup_response:hosted_domains:reverse_asn domain_lookup_response:cohosted_domains:reverse_ip; do
     IFS=: read -r file member replacement <<<"$entry"
     MEMBER="$member" REPLACEMENT="$replacement" perl -0777 -pi -e '
@@ -149,6 +152,13 @@ for entry in lookup_response:hosted_domains:reverse_ip asn_lookup_response:hoste
             or die "no new() to allow the deprecated member in: teach this script its shape\n";
     ' "src/generated/models/$file.rs"
 done
+
+# `match` is a Rust keyword, so the generator writes the field `r#match`, as it
+# does `asn.r#type`. Its doc comment says so, for a reader who looks for `match`.
+perl -0777 -pi -e '
+    s/\n(    #\[serde\(rename = "match")/\n    \/\/\/\n    \/\/\/ Written `r#match`, since `match` is a Rust keyword.\n$1/
+        or die "ProxyDetail has no match member: teach this script its shape\n";
+' src/generated/models/proxy_detail.rs
 
 # Every date member reads through src/dates.rs, which takes only the form the
 # spec's `format` names: chrono's own serde reader is a relaxed one, and took

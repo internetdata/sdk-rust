@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use internetdata::{
     BatchOptions, Client, Database, DatabaseFormat, Error, IspproxyConfidence, LicenseType,
-    LookupResponse, Outcome, Standing, is_bogon,
+    LookupResponse, Outcome, ProxyMatch, Standing, is_bogon,
 };
 use serde_json::{Value, json};
 use support::corpus::{self, Corpus, ErrorCase};
@@ -633,8 +633,18 @@ fn the_isp_proxy_confidence_readers_agree_with_the_wire() {
     ]);
 }
 
+/// A proxy's `match` is not in the corpus's lists either.
+#[test]
+fn the_proxy_match_readers_agree_with_the_wire() {
+    assert_readers_match_the_wire(&[
+        ProxyMatch::Address,
+        ProxyMatch::Block,
+        ProxyMatch::Other("range".to_owned()),
+    ]);
+}
+
 /// A value the API adds to a closed vocabulary in an answer (a tier, a
-/// standing, a license type, a format, an outcome) is handed back as served and
+/// standing, a license type, a format, an outcome, how a proxy matched) is handed back as served and
 /// never fails the call. Each case serves its answer, and each `expect` path is
 /// read through the wire names of the typed result, re-encoded.
 #[tokio::test]
@@ -649,13 +659,20 @@ async fn a_value_the_api_adds_to_a_vocabulary_is_handed_back_as_served() {
     };
 
     for case in &vocabulary.cases {
-        let stub =
-            Stub::start([(paths(&case.call).to_owned(), Route::ok(case.answer.to_string()))]).await;
+        let path = match case.target.as_deref() {
+            Some(target) if case.call == "lookup" => format!("/{target}"),
+            _ => paths(&case.call).to_owned(),
+        };
+        let stub = Stub::start([(path, Route::ok(case.answer.to_string()))]).await;
         let client = stub.client().retries(0).build().expect("build");
         let database = client.database();
 
         let name = &case.name;
         let tree = match case.call.as_str() {
+            "lookup" => {
+                let target = case.target.as_deref().expect(name);
+                json!(client.lookup(target).await.expect(name).answer)
+            }
             "myEntitlement" => json!(client.my_entitlement().await.expect(name)),
             "listDatabases" => json!({ "databases": database.list().await.expect(name) }),
             _ => json!({ "downloads": database.downloads(None).await.expect(name) }),

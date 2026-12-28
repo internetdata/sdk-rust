@@ -16,6 +16,7 @@ use std::fmt;
 use crate::models::database::LicenseType;
 use crate::models::download::Outcome;
 use crate::models::ispproxy_detail::Confidence;
+use crate::models::proxy_detail::Match as ProxyMatch;
 use crate::models::user_agent_verdict::Verdict;
 use crate::models::{DatabaseFormat, Standing};
 
@@ -72,6 +73,8 @@ wire_spelling!(Outcome {
 });
 
 wire_spelling!(Confidence { High => "high", Medium => "medium", Low => "low" });
+
+wire_spelling!(ProxyMatch { Address => "address", Block => "block" });
 
 wire_spelling!(Verdict {
     Verified => "verified",

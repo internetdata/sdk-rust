@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use internetdata::{
     BatchOptions, Client, Error, ErrorKind, IspproxyConfidence, IspproxyDetail, LookupOptions,
-    PlaceDetail,
+    PlaceDetail, ProxyDetail, ProxyMatch,
 };
 use support::{KEY, Route, Stub, answer, answer_value};
 
@@ -347,6 +347,48 @@ async fn an_isp_proxys_answer_says_so_and_whose_it_is() {
     let no = client.lookup("45.83.91.4").await.expect("a paid answer, not an ISP proxy");
     assert_eq!(no.is_ispproxy, Some(false));
     assert_eq!(no.ispproxy.as_deref(), Some(&IspproxyDetail::default()), "served as `{{}}`");
+}
+
+/// A residential or mobile proxy's detail says how the address matched, a value
+/// no list holds comes back as served, and a datacenter proxy's never says.
+#[tokio::test]
+async fn a_proxys_detail_says_how_the_address_matched() {
+    let mut body = answer_value("45.83.91.1");
+    body["resproxy"] = serde_json::json!({"match": "address"});
+    body["mobproxy"] = serde_json::json!({"match": "block"});
+    body["dcproxy"] = serde_json::json!({"provider": "x"});
+    let mut unknown = answer_value("45.83.91.2");
+    unknown["resproxy"] = serde_json::json!({"match": "range"});
+    let stub = Stub::start([
+        ("/45.83.91.1".to_owned(), Route::ok(body.to_string())),
+        ("/45.83.91.2".to_owned(), Route::ok(unknown.to_string())),
+    ])
+    .await;
+    let client = stub.client().retries(0).build().expect("build");
+    let matched = |detail: &Option<Box<ProxyDetail>>| detail.as_ref()?.r#match.clone();
+
+    let result = client.lookup("45.83.91.1").await.expect("lookup");
+    assert_eq!(matched(&result.resproxy), Some(ProxyMatch::Address));
+    assert_eq!(matched(&result.mobproxy), Some(ProxyMatch::Block));
+    assert_eq!(matched(&result.dcproxy), None);
+    assert_eq!(matched(&result.resproxy).expect("match").as_str(), "address");
+
+    let result = client.lookup("45.83.91.2").await.expect("an unknown match reads");
+    assert_eq!(matched(&result.resproxy), Some(ProxyMatch::Other("range".to_owned())));
+}
+
+#[tokio::test]
+async fn a_match_of_the_wrong_type_or_null_fails_the_call() {
+    for wrong in [serde_json::json!(1), serde_json::json!(null), serde_json::json!([])] {
+        let mut body = answer_value("45.83.91.1");
+        body["resproxy"] = serde_json::json!({ "match": wrong });
+        let stub = Stub::start([("/45.83.91.1".to_owned(), Route::ok(body.to_string()))]).await;
+        let client = stub.client().retries(0).build().expect("build");
+
+        let err = client.lookup("45.83.91.1").await.expect_err("an unreadable answer");
+
+        assert_eq!(err.kind(), ErrorKind::ServerError, "{wrong}: {err}");
+    }
 }
 
 /// A wrong TYPE in an ISP proxy's detail fails the call as a retried server

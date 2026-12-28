@@ -13,13 +13,10 @@ info:
     email: support@internetdata.io
     url: https://internetdata.io
   termsOfService: https://internetdata.io/terms
-  version: 2026.12.25
+  version: 2026.12.27.2
 servers:
   - url: https://internetdata.io
 tags:
-  - name: Database
-    description: Download IP database files and fetch their checksums.
-    x-displayName: Database
   - name: Database v2
     description: |
       The current database API. Authenticate with an API key carrying the
@@ -266,104 +263,6 @@ paths:
           $ref: '#/components/responses/V2IpNotAllowed'
         '503':
           $ref: '#/components/responses/V2KeyCheckUnavailable'
-  /api/v1/database/download:
-    get:
-      tags:
-        - Database
-      operationId: databaseDownload
-      summary: Download
-      description: |
-        Returns the requested database file as a binary download.
-        The response's `Content-Type` depends on `format`:
-        `application/gzip` for `csvgz`, `application/octet-stream` for `mmdb`.
-      parameters:
-        - $ref: '#/components/parameters/DbId'
-        - $ref: '#/components/parameters/DbFormat'
-      responses:
-        '200':
-          description: Database file.
-          headers:
-            Content-Disposition:
-              description: Attachment with the database filename.
-              schema:
-                type: string
-          content:
-            application/gzip:
-              schema:
-                type: string
-                format: binary
-            application/octet-stream:
-              schema:
-                type: string
-                format: binary
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-      security:
-        - ApiKeyAuth: []
-  /api/v1/database/checksum:
-    get:
-      tags:
-        - Database
-      operationId: databaseChecksum
-      summary: Checksums
-      description: |
-        Returns MD5, SHA-1, SHA-256, and SHA-512 checksums for the currently
-        published version of the requested database.
-      parameters:
-        - $ref: '#/components/parameters/DbId'
-        - $ref: '#/components/parameters/DbFormat'
-      responses:
-        '200':
-          description: Checksums for the requested database.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/DbChecksumSuccessResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-      security:
-        - ApiKeyAuth: []
-  /api/v1/database/metadata:
-    get:
-      tags:
-        - Database
-      operationId: databaseMetadata
-      summary: Metadata
-      description: |
-        Returns publish freshness information for the currently published version
-        of the requested database: when it was last updated, how many entries
-        the dataset contains, and the size of each output format in bytes.
-      parameters:
-        - $ref: '#/components/parameters/DbId'
-      responses:
-        '200':
-          description: Metadata for the requested database.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/DbMetadataSuccessResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-      security:
-        - ApiKeyAuth: []
   /api/v1/iam/identity:
     get:
       operationId: accountIdentity
@@ -989,7 +888,6 @@ paths:
                       country: RO
                       rpki_status: not_found
                     hostname: ''
-                    cap_reached: false
                 paid:
                   summary: 'A paid plan: a VPN exit in a hosting network'
                   value:
@@ -1106,10 +1004,6 @@ paths:
                     reverse_ip:
                       total: 0
                       domains: []
-                    hosted_domains:
-                      total: 0
-                      domains: []
-                    cap_reached: false
                 paidServices:
                   summary: 'A paid plan: an anycast resolver with its services'
                   value:
@@ -1264,20 +1158,6 @@ paths:
                         - getusinfo.com
                         - medicinanet.com.br
                         - imgup.net
-                    hosted_domains:
-                      total: 23427
-                      domains:
-                        - lomalinda-ca.gov
-                        - vetusware.com
-                        - rentspb.com
-                        - getshifter.net
-                        - worldteach.org
-                        - anne-sexton.net
-                        - greatukrainians.com.ua
-                        - getusinfo.com
-                        - medicinanet.com.br
-                        - imgup.net
-                    cap_reached: false
                 paidBot:
                   summary: A paid key, looking up a verified crawler's address (Googlebot)
                   value:
@@ -1406,10 +1286,6 @@ paths:
                     reverse_ip:
                       total: 0
                       domains: []
-                    hosted_domains:
-                      total: 0
-                      domains: []
-                    cap_reached: false
                 bogon:
                   summary: A private address on a paid plan
                   value:
@@ -1518,10 +1394,6 @@ paths:
                     reverse_ip:
                       total: 0
                       domains: []
-                    hosted_domains:
-                      total: 0
-                      domains: []
-                    cap_reached: false
                 scalePlace:
                   summary: 'The scale tier: an airport''s network'
                   value:
@@ -1599,7 +1471,6 @@ paths:
                       country: GB
                       rpki_status: not_found
                     hostname: ''
-                    cap_reached: false
         '400':
           description: Not an address, an AS number or a domain.
           content:
@@ -1777,7 +1648,6 @@ paths:
                       country: RO
                       rpki_status: not_found
                     hostname: ''
-                    cap_reached: false
         '401':
           description: The key is not one, or no longer works.
           content:
@@ -2018,12 +1888,6 @@ paths:
                       domains:
                         - fotopedia.com
                         - kissfm.ro
-                    hosted_domains:
-                      total: 51759
-                      domains:
-                        - fotopedia.com
-                        - kissfm.ro
-                    cap_reached: false
         '400':
           description: Not an address, an AS number or a domain.
           content:
@@ -2159,13 +2023,13 @@ paths:
         100 a type, the organization's IP ranges and whether it is a disposable email domain; from
         the scale tier
 
-        the network announcing each address, the other domains on its first IPv4 address, the
-        domains naming it
+        the network announcing each address, the domains naming it their nameserver or mail server,
+        what its home
 
-        their nameserver or mail server, what its home page says of itself and links to, and the
-        domains whose
+        page says of itself and links to, and the domains whose home page redirects or links to it;
+        on the max
 
-        home page redirects or links to it; on the max tier the company IP Company names by it. An
+        tier the other domains on its first IPv4 address and the company IP Company names by it. An
 
         internationalized name is answered under its punycode spelling.
       parameters:
@@ -2240,13 +2104,6 @@ paths:
                         - example.net
                         - example.org
                         - shop.example
-                    cohosted_domains:
-                      ip: 192.0.2.10
-                      total: 3
-                      domains:
-                        - example.net
-                        - example.org
-                        - shop.example
                     reverse_ns:
                       total: 0
                       domains: []
@@ -2301,7 +2158,6 @@ paths:
                         - docs.example
                         - news.example
                         - wiki.example
-                    cap_reached: false
         '400':
           description: Not an address, an AS number or a domain.
           content:
@@ -2580,10 +2436,6 @@ paths:
                         reverse_ip:
                           total: 0
                           domains: []
-                        hosted_domains:
-                          total: 0
-                          domains: []
-                        cap_reached: false
                     errors:
                       146.70.116:
                         status: 400
@@ -2830,15 +2682,6 @@ paths:
         description: Production
 components:
   securitySchemes:
-    ApiKeyAuth:
-      type: apiKey
-      in: query
-      name: apikey
-      description: |
-        UUID-format API key issued to the customer. Each key is authorized for a
-        specific set of database IDs; requesting any other ID returns 403.
-
-        v1 only. The v2 endpoints take a console-issued key as a bearer token.
     BearerAuth:
       type: http
       scheme: bearer
@@ -2850,17 +2693,15 @@ components:
       type: apiKey
       in: header
       name: X-Api-Key
-      description: '`X-Api-Key: <key>`. The same v2 key, for clients that do not set a bearer.'
+      description: '`X-Api-Key: <key>`. The same key, for clients that do not set a bearer.'
     ApiKeyQueryAuth:
       type: apiKey
       in: query
       name: apikey
       description: |
         `?apikey=<key>`. Convenient in a browser or a curl one-liner, which is
-        how a database is usually fetched; prefer a header elsewhere.
-
-        This is the same v2 key as the other two schemes. A v1 credential is a
-        different vocabulary and fails validation here, as it would anywhere.
+        how a database is usually fetched; prefer a header elsewhere. This is
+        the same key as the other two schemes.
     bearerAuth:
       type: http
       scheme: bearer
@@ -3178,18 +3019,6 @@ components:
         sample_entries:
           type: integer
           description: Row count in the evaluation sample.
-    DbChecksumSuccessResponse:
-      type: object
-      required:
-        - rc
-        - data
-      properties:
-        rc:
-          type: string
-          enum:
-            - SUCCESS
-        data:
-          $ref: '#/components/schemas/DbChecksums'
     DbChecksums:
       type: object
       required:
@@ -3210,99 +3039,6 @@ components:
         sha512:
           type: string
           description: Hex-encoded SHA-512 digest.
-    DbMetadataSuccessResponse:
-      type: object
-      required:
-        - rc
-        - data
-      properties:
-        rc:
-          type: string
-          enum:
-            - SUCCESS
-        data:
-          $ref: '#/components/schemas/DbMetadata'
-    DbMetadata:
-      type: object
-      required:
-        - updated
-        - entries
-        - size
-      properties:
-        updated:
-          type: string
-          format: date
-          description: >-
-            ISO-8601 calendar date (YYYY-MM-DD) on which the currently published version was
-            generated.
-          example: '2026-04-25'
-        entries:
-          type: integer
-          format: int64
-          minimum: 0
-          description: Number of data rows in the published dataset (excluding the CSV header).
-          example: 114000000
-        size:
-          type: object
-          required:
-            - csvgz
-          description: Sizes in bytes of the published files, keyed by format.
-          properties:
-            csvgz:
-              type: integer
-              format: int64
-              minimum: 0
-              description: Size of the gzipped CSV file in bytes.
-            mmdb:
-              type: integer
-              format: int64
-              minimum: 0
-              description: Size of the MMDB file in bytes (omitted when the dataset has no MMDB output).
-    DbInvalidApiKeyError:
-      type: object
-      required:
-        - rc
-      properties:
-        rc:
-          type: string
-          enum:
-            - INVALID_APIKEY
-    DbInvalidFormatError:
-      type: object
-      required:
-        - rc
-      properties:
-        rc:
-          type: string
-          enum:
-            - INVALID_FORMAT
-    DbInvalidIdError:
-      type: object
-      required:
-        - rc
-      properties:
-        rc:
-          type: string
-          enum:
-            - INVALID_ID
-    DbUnauthorizedIdError:
-      type: object
-      required:
-        - rc
-      properties:
-        rc:
-          type: string
-          enum:
-            - UNAUTHORIZED_ID
-    DbNotFoundError:
-      type: object
-      required:
-        - rc
-      properties:
-        rc:
-          type: string
-          enum:
-            - DB_NOT_FOUND
     AccountRc:
       type: object
       properties:
@@ -3821,13 +3557,17 @@ components:
           description: 'In Relay IP: an anonymizing relay such as iCloud Private Relay.'
         is_resproxy:
           type: boolean
-          description: 'In Residential Proxy IP''s 90-day window: a residential proxy exit. On a paid plan.'
+          description: >-
+            In Residential Proxy IP's 90-day window: a residential proxy exit. An IPv6 address
+            counts for 7 days after any address in its /64 was one. On a paid plan.
         is_dcproxy:
           type: boolean
           description: In Datacenter Proxy IP's 90-day window. On a paid plan.
         is_mobproxy:
           type: boolean
-          description: In Mobile Proxy IP's 90-day window. On a paid plan.
+          description: >-
+            In Mobile Proxy IP's 90-day window. An IPv6 address counts for 7 days after any address
+            in its /64 was. On a paid plan.
         is_ispproxy:
           type: boolean
           description: >-
@@ -3980,8 +3720,8 @@ components:
             - $ref: '#/components/schemas/HostedDomains'
           deprecated: true
           description: >-
-            `reverse_ip` under its name before 2026-12-02, the same object, served beside it until
-            the next major version.
+            No longer returned: read `reverse_ip`, its name since 2026-12-02. It stays in this
+            specification until the client libraries' next major version.
         user_agent:
           allOf:
             - $ref: '#/components/schemas/UserAgentVerdict'
@@ -3990,10 +3730,11 @@ components:
             this address bears it out. Absent otherwise.
         cap_reached:
           type: boolean
+          deprecated: true
           description: >-
-            On every answer, `false`: a key past its organization's quota, or a paid key's overage
-            cap, is refused with a `429` rather than answered (since 2026-12-04), and the member
-            stays for the clients that read it.
+            No longer returned: a key past its organization's quota, or a paid key's overage cap, is
+            refused with a `429`, never answered with fewer fields. It stays in this specification
+            until the client libraries' next major version.
       required:
         - ip
         - is_bogon
@@ -4024,7 +3765,28 @@ components:
           description: The last day the range was seen as such.
     ProxyDetail:
       type: object
+      description: >
+        A proxy pool's sightings of the address in the last 90 days or, where `match` is `block`, of
+        its IPv6 /64
+
+        in the last 7.
       properties:
+        match:
+          type: string
+          enum:
+            - address
+            - block
+          description: >
+            What was seen: `address`, this address itself, or `block`, another address in its /64,
+            the IPv6 block
+
+            one home or one phone holds. On a `block` match every other field is the /64's, over its
+            7 days. An
+
+            address that matches both ways reads `address`, and IPv4 always does. In `resproxy` and
+            `mobproxy`
+
+            only: a datacenter proxy matches by the address alone.
         provider:
           type: string
           description: The proxy pool's ID in its catalog, empty where unattributed.
@@ -4034,7 +3796,9 @@ components:
         first_seen:
           type: string
           format: date
-          description: The first day of the window the address was seen as an exit.
+          description: >-
+            The first day of the window the address, or on a `block` match its /64, was seen as an
+            exit.
         last_seen:
           type: string
           format: date
@@ -4044,10 +3808,13 @@ components:
           description: How many times it was seen in the window.
         hits_days_pct:
           type: integer
-          description: |
+          description: >
             The highest share of the window's days, in percent, on which any one proxy pool saw
+
             it: an address several pools share reads its busiest pool's share, not the days they
-            saw it on together.
+
+            saw it on together. The window is 90 days, or 7 on a `block` match, where one day is
+            `14`.
         providers_num:
           type: integer
           description: How many pools it was seen in.
@@ -4127,7 +3894,7 @@ components:
           description: ISO 3166 country code.
         confidence:
           type: string
-          description: '`high`, `medium` or `low`.'
+          description: '`high` or `medium`.'
     SatelliteDetail:
       type: object
       properties:
@@ -4152,7 +3919,7 @@ components:
           description: The AS the operator announces it from.
         confidence:
           type: string
-          description: '`high`, `medium` or `low`.'
+          description: '`high` or `medium`.'
     PlaceDetail:
       type: object
       properties:
@@ -4232,8 +3999,8 @@ components:
             `verified`: the agent's operator vouches for this address as it. `spoofed`: the operator
             of a bot that publishes its addresses, or whose registered space it uses, does not vouch
             for this one, or this address posed as the bot before. `unverifiable`: a bot no
-            published list or registered space can confirm. `not_bot`: a browser, an app or a
-            script.
+            published list or registered space can confirm, or an address that may still be its
+            operator's. `not_bot`: a browser, an app or a script.
       required:
         - agent
         - kind
@@ -4284,7 +4051,7 @@ components:
             operator's own space, seen claiming its bot); empty when not verified.
         confidence:
           type: string
-          description: '`high`, `medium` or `low`: how sure we are the address is what the row says.'
+          description: '`high` or `medium`: how sure we are the address is what the row says.'
         first_seen:
           type: string
           format: date
@@ -4718,8 +4485,8 @@ components:
       required:
         - total
       description: >-
-        The shape of the deprecated `hosted_domains`: the same as `ReverseIp`, the shape of the
-        member that replaces it.
+        The shape of `hosted_domains`, which is no longer returned: the same as `ReverseIp`, the
+        shape of the member that replaced it.
     ReverseAsn:
       type: object
       properties:
@@ -4750,8 +4517,8 @@ components:
       required:
         - total
       description: >-
-        The shape of the deprecated `hosted_domains`: the same as `ReverseAsn`, the shape of the
-        member that replaces it.
+        The shape of `hosted_domains`, which is no longer returned: the same as `ReverseAsn`, the
+        shape of the member that replaced it.
     AsnLookupResponse:
       type: object
       properties:
@@ -4848,14 +4615,15 @@ components:
             - $ref: '#/components/schemas/AsnHostedDomains'
           deprecated: true
           description: >-
-            `reverse_asn` under its name before 2026-12-02, the same object, served beside it until
-            the next major version.
+            No longer returned: read `reverse_asn`, its name since 2026-12-02. It stays in this
+            specification until the client libraries' next major version.
         cap_reached:
           type: boolean
+          deprecated: true
           description: >-
-            On every answer, `false`: a key past its organization's quota, or a paid key's overage
-            cap, is refused with a `429` rather than answered (since 2026-12-04), and the member
-            stays for the clients that read it.
+            No longer returned: a key past its organization's quota, or a paid key's overage cap, is
+            refused with a `429`, never answered with fewer fields. It stays in this specification
+            until the client libraries' next major version.
       required:
         - asn
         - name
@@ -4943,8 +4711,8 @@ components:
             - $ref: '#/components/schemas/CohostedDomains'
           deprecated: true
           description: >-
-            `reverse_ip` under its name before 2026-12-02, the same object, served beside it until
-            the next major version.
+            No longer returned: read `reverse_ip`, its name since 2026-12-02. It stays in this
+            specification until the client libraries' next major version.
         reverse_ns:
           $ref: '#/components/schemas/DomainReverseNs'
         reverse_mx:
@@ -4965,10 +4733,11 @@ components:
           $ref: '#/components/schemas/DomainBacklinks'
         cap_reached:
           type: boolean
+          deprecated: true
           description: >-
-            On every answer, `false`: a key past its organization's quota, or a paid key's overage
-            cap, is refused with a `429` rather than answered (since 2026-12-04), and the member
-            stays for the clients that read it.
+            No longer returned: a key past its organization's quota, or a paid key's overage cap, is
+            refused with a `429`, never answered with fewer fields. It stays in this specification
+            until the client libraries' next major version.
       required:
         - domain
         - is_registered
@@ -5038,8 +4807,8 @@ components:
         - total
         - domains
       description: >-
-        The shape of the deprecated `cohosted_domains`: the same as `DomainReverseIp`, the shape of
-        the member that replaces it.
+        The shape of `cohosted_domains`, which is no longer returned: the same as `DomainReverseIp`,
+        the shape of the member that replaced it.
     DomainReverseNs:
       type: object
       properties:
@@ -5605,34 +5374,6 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
-    BadRequest:
-      description: |
-        The request query parameters were malformed.
-        Possible `rc` values: `INVALID_FORMAT`, `INVALID_ID`.
-      content:
-        application/json:
-          schema:
-            oneOf:
-              - $ref: '#/components/schemas/DbInvalidFormatError'
-              - $ref: '#/components/schemas/DbInvalidIdError'
-    Unauthorized:
-      description: The `apikey` query parameter was missing or not recognized.
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/DbInvalidApiKeyError'
-    Forbidden:
-      description: The `apikey` is valid but is not authorized for the requested database ID.
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/DbUnauthorizedIdError'
-    NotFound:
-      description: The requested database file does not exist on the server.
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/DbNotFoundError'
     AccountUnauthorized:
       description: No credential was presented, or it is not valid.
       content:
@@ -5665,7 +5406,6 @@ components:
 x-tagGroups:
   - name: InternetData Database API
     tags:
-      - Database
       - Database v2
   - name: InternetData IAM API
     tags:

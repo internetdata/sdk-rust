@@ -51,6 +51,8 @@ if let Some(bot) = result.bot.as_deref() {
 }
 ```
 
+On a paid plan that includes them, `resproxy` and `mobproxy` say how the address matched in `match`, written `r#match` since `match` is a Rust keyword: `address` (this address itself) or `block` (another address in its IPv6 /64).
+
 `is_ispproxy` and `ispproxy` are on a paid plan that includes them too: an ISP proxy, a proxy server in a datacenter on address space an internet service provider registers or announces, so you can treat it apart from a datacenter proxy. `ispproxy` names the `provider` and the days it was first and last seen, and says how sure we are in `confidence`.
 
 `is_place` is on a paid plan, and `place` on a paid plan that includes it: the address's range serves a place, such as an airport, a hotel or a campus. `place` names its `category`, `name`, `brand`, `city`, `region`, `country`, `iata` and `confidence`, and gives a point in `latitude` and `longitude`, as exact as `coord_precision` says (`place`, `address`, `postal_code` or `city`). Each of the two is an `Option<f64>`, `None` for a place that moves or where your plan does not include it.
@@ -262,7 +264,7 @@ for database in client.database().list().await? {
 
 `standing` is `Licensed` for a live grant, `Expired` for one whose term has ended, and `Unlicensed` for a database published but never bought, so you can see what else exists without asking us. `license_type` says what your license lets you do with the data, and is `None` when there is no license.
 
-`Standing`, `LicenseType`, `DatabaseFormat`, a download's `Outcome` and an ISP proxy's `IspproxyConfidence` are `#[non_exhaustive]`: a value we add after your release comes back as `Other`, carrying it as we sent it, rather than failing the call, so give a `match` on one a `_` arm. `as_str()` and `{}` print the value as the API spells it.
+`Standing`, `LicenseType`, `DatabaseFormat`, a download's `Outcome`, a proxy's `ProxyMatch` and an ISP proxy's `IspproxyConfidence` are `#[non_exhaustive]`: a value we add after your release comes back as `Other`, carrying it as we sent it, rather than failing the call, so give a `match` on one a `_` arm. `as_str()` and `{}` print the value as the API spells it.
 
 ### What is inside a database
 
