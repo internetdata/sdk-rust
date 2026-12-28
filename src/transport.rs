@@ -21,8 +21,7 @@ pub(crate) struct Transport {
     /// Where the OAuth requests go, the authorization server's own host.
     oauth_base_url: String,
     /// `Bearer <key>`, built once from the key's UTF-8 bytes and marked
-    /// sensitive; `None` adds no `Authorization`, with no key or with a login in
-    /// the base URL.
+    /// sensitive; `None`, with no key, adds no `Authorization`.
     authorization: Option<HeaderValue>,
 }
 
@@ -61,13 +60,11 @@ impl Transport {
         authorization: Option<HeaderValue>,
     ) -> Self {
         // reqwest makes a Basic header from a login in the base URL, and the
-        // key's would go beside it, so the login goes in the key's place. reqwest
-        // itself is asked, since it makes none from a login it cannot decode.
-        let login = http
-            .get(&base_url)
-            .build()
-            .is_ok_and(|request| request.headers().contains_key(AUTHORIZATION));
-        let authorization = authorization.filter(|_| !login);
+        // key's would go beside it, so with a key the login is left off.
+        let base_url = match authorization {
+            Some(_) => without_userinfo(&base_url).into_owned(),
+            None => base_url,
+        };
         Self { http, base_url, oauth_base_url, authorization }
     }
 

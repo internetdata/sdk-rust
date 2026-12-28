@@ -691,8 +691,9 @@ impl ClientBuilder {
     /// Points the client at a different deployment of the API. The OAuth
     /// requests go to its apex, as [`OauthApi`] says.
     ///
-    /// A user and password written into it are sent as Basic auth, and then the
-    /// API key is not sent: a request carries one `Authorization` header.
+    /// A user and password written into it are sent as Basic auth where no API
+    /// key is set. With a key, the key is sent and they are left off: a request
+    /// carries one `Authorization` header.
     pub fn base_url(mut self, url: impl Into<String>) -> Self {
         self.base_url = Some(url.into());
         self

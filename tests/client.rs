@@ -959,7 +959,7 @@ fn assert_timed_out(call: &str, err: &Error) {
 async fn a_login_in_the_base_url_is_never_printed() {
     let stub = Stub::start([("/8.8.8.8".to_owned(), Route::ok(support::answer("8.8.8.8")))]).await;
     let base = stub.base_url.replace("//", "//someone:hunter2@");
-    let builder = Client::builder().base_url(&base).api_key(support::KEY);
+    let builder = Client::builder().base_url(&base);
     let mut printed = vec![format!("{builder:?}")];
     let client = builder.build().expect("build");
 
@@ -1006,12 +1006,11 @@ async fn a_login_in_the_base_url_is_never_printed() {
     assert_eq!(err.kind(), ErrorKind::ServerError, "{err}");
 }
 
-/// A request carries one `Authorization` header. A client with an API key and a
-/// login in its base URL sent two, the login's `Basic` and then the key's
-/// `Bearer`; the login goes alone. One that cannot be decoded makes no header,
-/// so the key still goes.
+/// A request carries one `Authorization` header, and with a key it is the key's:
+/// the login in the base URL is left off every API request, never sent in the
+/// key's place or beside it. Without a key the login goes as Basic.
 #[tokio::test]
-async fn a_login_in_the_base_url_goes_in_the_keys_place() {
+async fn the_key_goes_rather_than_a_login_in_the_base_url() {
     let stub = Stub::start([
         ("/8.8.8.8".to_owned(), Route::ok(support::answer("8.8.8.8"))),
         (LIST.to_owned(), Route::ok(r#"{"databases":[]}"#)),
@@ -1020,13 +1019,16 @@ async fn a_login_in_the_base_url_goes_in_the_keys_place() {
     .await;
 
     let bearer = format!("Bearer {KEY}");
-    for (login, header) in [
-        ("someone:hunter2", "Basic c29tZW9uZTpodW50ZXIy"),
-        ("token", "Basic dG9rZW46"),
-        ("%E9:pw", bearer.as_str()),
+    for (login, keyed, header) in [
+        ("someone:hunter2", true, bearer.as_str()),
+        ("token", true, bearer.as_str()),
+        ("%E9:pw", true, bearer.as_str()),
+        ("someone:hunter2", false, "Basic c29tZW9uZTpodW50ZXIy"),
+        ("token", false, "Basic dG9rZW46"),
     ] {
         let base = stub.base_url.replace("//", &format!("//{login}@"));
-        let client = stub.client().base_url(base).build().expect("build");
+        let builder = if keyed { stub.client() } else { stub.anonymous() };
+        let client = builder.base_url(base).build().expect("build");
         let before = stub.count();
         client.lookup("8.8.8.8").await.expect("lookup");
         client.lookup_batch(["8.8.4.4"], BatchOptions::new()).await;
