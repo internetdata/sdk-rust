@@ -50,6 +50,11 @@ const MAX_RETRY_AFTER: Duration = Duration::from_millis(2_147_483_647);
 /// The most addresses `POST /batch` takes in one call; a larger batch is sent
 /// in chunks of this size.
 const BATCH_MAX: usize = 1000;
+/// The longest body `POST /batch` reads: a longer one is refused whole, with a
+/// 413.
+const BATCH_MAX_BYTES: usize = 512 * 1024;
+/// A batch's body before any address is in it.
+const BATCH_ENVELOPE: &str = r#"{"ips":[],"user_agents":{}}"#;
 
 /// A client for the InternetData API.
 ///
@@ -277,7 +282,9 @@ impl Client {
     /// Bogons are answered locally and cached answers are reused, and an address
     /// with a request already in flight, a single lookup's or another batch's,
     /// awaits that request; everything else goes to `POST /batch` in chunks of up
-    /// to 1000 addresses, with at most `concurrency` chunks in flight. The answers are keyed by address
+    /// to 1000 addresses and 512 KB, with at most `concurrency` chunks in
+    /// flight. An entry too long to fit a request is sent alone, and its error is
+    /// the API's `413`. The answers are keyed by address
     /// rather than positional, so duplicates in the input collapse to a single
     /// entry and the caller never has to line two lists up. Keys are in the
     /// order the addresses were first seen. An address that fails carries its
@@ -867,27 +874,60 @@ struct Pair {
     agent: Option<String>,
 }
 
-/// A batch's chunks of at most [`BATCH_MAX`] pairs, none holding one address
-/// twice, since a request keys `user_agents` by address: `8.8.8.8` and
-/// `::ffff:8.8.8.8` passed with different agents go in two. Without such a pair
-/// the chunks are consecutive runs of the input.
+/// A batch's chunks of at most [`BATCH_MAX`] pairs and [`BATCH_MAX_BYTES`] of
+/// body, none holding one address twice, since a request keys `user_agents` by
+/// address: `8.8.8.8` and `::ffff:8.8.8.8` passed with different agents go in
+/// two. A pair too long for any body goes alone. Each pair takes the first chunk
+/// with room for it.
 fn chunked(send: Vec<Pair>) -> Vec<Vec<Pair>> {
-    let mut chunks: Vec<(Vec<Pair>, HashSet<String>)> = Vec::new();
+    let mut chunks: Vec<(Vec<Pair>, HashSet<String>, usize)> = Vec::new();
     for pair in send {
-        let at = match chunks
-            .iter()
-            .position(|(chunk, held)| chunk.len() < BATCH_MAX && !held.contains(&pair.ip))
-        {
+        let size = entry_len(&pair);
+        let at = match chunks.iter().position(|(chunk, held, bytes)| {
+            chunk.len() < BATCH_MAX && bytes + size <= BATCH_MAX_BYTES && !held.contains(&pair.ip)
+        }) {
             Some(at) => at,
             None => {
-                chunks.push((Vec::new(), HashSet::new()));
+                chunks.push((Vec::new(), HashSet::new(), BATCH_ENVELOPE.len()));
                 chunks.len() - 1
             }
         };
-        chunks[at].1.insert(pair.ip.clone());
-        chunks[at].0.push(pair);
+        let (chunk, held, bytes) = &mut chunks[at];
+        held.insert(pair.ip.clone());
+        *bytes += size;
+        chunk.push(pair);
     }
-    chunks.into_iter().map(|(chunk, _)| chunk).collect()
+    chunks.into_iter().map(|(chunk, ..)| chunk).collect()
+}
+
+/// The most a pair adds to a request's body: its address in `ips` and, with an
+/// agent, the address again beside it in `user_agents`, with their separators.
+fn entry_len(pair: &Pair) -> usize {
+    let ip = json_len(&pair.ip);
+    match &pair.agent {
+        None => ip + 1,
+        Some(agent) => ip + 1 + ip + 1 + json_len(agent) + 1,
+    }
+}
+
+/// How long `text` is as a JSON string, quotes and escapes counted, without
+/// building it.
+fn json_len(text: &str) -> usize {
+    struct Count(usize);
+    impl std::io::Write for Count {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            self.0 += bytes.len();
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let mut count = Count(0);
+    // Neither a string nor this writer can fail.
+    let _ = serde_json::to_writer(&mut count, text);
+    count.0
 }
 
 /// What an answer is cached and shared under: its address, or with a user
