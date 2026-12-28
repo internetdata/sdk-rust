@@ -391,6 +391,42 @@ async fn a_redirect_without_a_location_is_a_retried_server_error() {
     }
 }
 
+/// A `Location` that is no whole `http(s)` URL is no link anyone can fetch, and
+/// the error does not print it: a link's query is its signature.
+#[tokio::test]
+async fn a_location_that_is_no_whole_url_is_a_retried_server_error() {
+    const LOCATIONS: [&str; 8] = [
+        "/dl/x?sig=topsecret",
+        "//host.example/x?sig=topsecret",
+        "topsecret",
+        "ftp://host.example/topsecret",
+        "http:topsecret",
+        "https:///topsecret",
+        "https://?sig=topsecret",
+        "file:///topsecret",
+    ];
+    // Each case waits out two backoffs, so they run side by side.
+    let mut cases = tokio::task::JoinSet::new();
+    for location in LOCATIONS {
+        cases.spawn(async move {
+            let route = Route::json(302, "").header("Location", location);
+            let stub = Stub::start([(DOWNLOAD.to_owned(), route)]).await;
+            let client = stub.client().retries(2).build().expect("build");
+
+            let got = client.database().download_url("bogon_ip_v1", DatabaseFormat::Csvgz).await;
+
+            let Err(err) = got else { panic!("{location}: handed back {got:?}") };
+            assert_eq!(err.kind(), ErrorKind::ServerError, "{location}: {err}");
+            assert_eq!(err.status(), Some(302), "{location}");
+            assert_eq!(stub.count(), 3, "{location}: retried like an outage");
+            assert!(!format!("{err} {err:?}").contains("topsecret"), "{location}: {err}");
+        });
+    }
+    while let Some(case) = cases.join_next().await {
+        case.expect("case");
+    }
+}
+
 /// A 2xx a call cannot read is no answer: the server_error an outage is,
 /// carrying the status, and retried like one. download_url read every 2xx as a
 /// redirect a caller's client had followed, a bad_request sent once (2.4.2,
