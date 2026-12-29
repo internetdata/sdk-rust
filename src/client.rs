@@ -647,6 +647,29 @@ fn shown(base_url: &str) -> &str {
     if base_url.contains('@') { "[set]" } else { base_url }
 }
 
+/// Whether an `@` sits past the host, where a password holding a raw `/`, `?` or
+/// `#` puts one: `https://alice:123/456@api.internetdata.io` names the host
+/// `alice`, and the key would go there. A path segment after the first may still
+/// open with one, as in `/v1/@edge`. Read from the text, since parsing drops a
+/// segment that a later `..` removes.
+fn splits_a_login(base_url: &str) -> bool {
+    // As a URL parser reads it: tabs and newlines dropped, and any run of either
+    // slash after the scheme.
+    let url = base_url.replace(['\t', '\n', '\r'], "");
+    let Some((_, rest)) = url.split_once(':') else { return false };
+    let rest = rest.trim_start_matches(['/', '\\']);
+    let Some(host_end) = rest.find(['/', '\\', '?', '#']) else { return false };
+    let past = &rest[host_end..];
+    let (path, tail) = past.split_at(past.find(['?', '#']).unwrap_or(past.len()));
+    tail.contains('@')
+        || path.split(['/', '\\']).skip(1).enumerate().any(|(index, segment)| {
+            let opens = segment
+                .strip_prefix('@')
+                .is_some_and(|name| index > 0 && !name.contains(['@', '.', ':']));
+            segment.contains('@') && !opens
+        })
+}
+
 // Written out so a setup printed into a log never shows the key, or a password
 // in the base URL.
 impl std::fmt::Debug for ClientBuilder {
@@ -693,7 +716,10 @@ impl ClientBuilder {
     ///
     /// A user and password written into it are sent as Basic auth where no API
     /// key is set. With a key, the key is sent and they are left off: a request
-    /// carries one `Authorization` header.
+    /// carries one `Authorization` header. A `/`, `?` or `#` in that password is
+    /// written percent-encoded. Written as it is, it ends the host early, so
+    /// [`ClientBuilder::build`] refuses an `@` past the host, unless it opens a
+    /// later path segment, as in `/v1/@edge`.
     pub fn base_url(mut self, url: impl Into<String>) -> Self {
         self.base_url = Some(url.into());
         self
@@ -761,6 +787,14 @@ impl ClientBuilder {
 
     pub fn build(self) -> Result<Client, Error> {
         let base_url = self.base_url.unwrap_or_else(|| DEFAULT_BASE_URL.to_owned());
+        if splits_a_login(&base_url) {
+            // Without the URL: what reads as its path may be half a password.
+            return Err(Error::Config(
+                "base url has an @ past its host: percent-encode a /, ? or # in a password, \
+                 and an @ in a path"
+                    .to_owned(),
+            ));
+        }
         let parsed = reqwest::Url::parse(&base_url)
             .map_err(|e| Error::Config(format!("base url {:?}: {e}", shown(&base_url))))?;
         if !parsed.has_host() {
