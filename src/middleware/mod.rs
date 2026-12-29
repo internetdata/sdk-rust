@@ -25,6 +25,7 @@ use std::time::{Duration, Instant};
 use serde_json::Value as Json;
 
 pub use condition::{Bound, Condition, ConditionError, Conditions, Value, from_json};
+use selectors::without_port;
 pub use selectors::{IpSelector, RequestView, framework_ip, header, xff};
 
 use crate::bogon::{canonical, without_zone};
@@ -252,7 +253,8 @@ pub struct Lookup {
     /// Whether the condition matched. Always false when none was configured.
     pub blocked: bool,
 
-    /// The address that was classified, as the selector resolved it.
+    /// The address that was classified, as the selector resolved it, less any
+    /// port or brackets a proxy wrote around it.
     pub ip: Option<String>,
 
     /// The answer. `None` when the lookup failed.
@@ -348,7 +350,8 @@ impl Core {
     /// which is logged at error level too. What CAN fail is a misconfiguration - a condition naming a
     /// member the plan does not serve, with [`OnMissingField::Fail`].
     pub async fn evaluate(&self, view: &RequestView<'_>) -> Result<Lookup, ConditionError> {
-        let ip = (self.selector)(view).unwrap_or_default().trim().to_owned();
+        let answered = (self.selector)(view).unwrap_or_default();
+        let ip = without_port(answered.trim()).into_owned();
         if ip.is_empty() {
             self.warn(
                 "could not resolve a client address from this request; pass an ip_selector \

@@ -1223,6 +1223,120 @@ fn selectors_read_what_they_say_they_read() {
     Req::from("10.0.0.1").view(|v| assert_eq!(xff(0)(v).as_deref(), Some("10.0.0.1")));
 }
 
+// Azure's gateways, among others, forward a visitor as `address:port`, and sent
+// so the lookup failed as a bad request that let the visitor in.
+#[tokio::test]
+async fn corpus_an_address_with_its_port_is_looked_up_without_it() {
+    let section = corpus::load().middleware.forwarded_port;
+    let condition = internetdata::middleware::from_json(&section.condition).expect("condition");
+    let own: internetdata::middleware::IpSelector = Arc::new(|view| (view.header)("x-client-ip"));
+
+    for case in &section.cases {
+        let (name, address, asked) = (&case.name, &case.address, &case.asked);
+        let by_header = Req::nowhere().with("X-Client-IP", address);
+        let forwarded = Req::nowhere().with("X-Forwarded-For", address);
+        for (from, request, selector) in [
+            ("the framework's accessor", Req::from(address), None),
+            ("xff", forwarded, Some(xff(0))),
+            ("header", Req::nowhere().with("X-Client-IP", address), Some(header("X-Client-IP"))),
+            ("a selector of the app's own", by_header, Some(own.clone())),
+        ] {
+            let stub = Stub::start([answer(asked, json!({ "is_vpn": true }))]).await;
+            let mut options = Options::new().block_condition(condition.clone());
+            if let Some(selector) = selector {
+                options = options.ip_selector(selector);
+            }
+            let core = serving(&stub, options).await;
+
+            let found = request.evaluate(&core).await.expect("evaluate");
+
+            assert_eq!(found.blocked, section.expect.blocked, "{name}, {from}: {}", section.why);
+            assert_eq!(found.ip.as_deref(), Some(asked.as_str()), "{name}, {from}");
+            assert_eq!(stub.count(), section.expect.requests, "{name}, {from}");
+            assert_eq!(stub.calls(), [format!("/{asked}")], "{name}, {from}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn corpus_a_private_address_with_its_port_is_still_not_looked_up() {
+    let section = corpus::load().middleware.forwarded_port;
+    let private = section.private;
+    let stub = Stub::start([]).await;
+    let (seen, warn) = warnings();
+    let core = serving(&stub, Options::new().on_warn(warn)).await;
+
+    let found = Req::from(&private.address).evaluate(&core).await.expect("evaluate");
+
+    assert_eq!(found.ip.as_deref(), Some(private.names.as_str()));
+    assert!(found.result.is_some_and(|result| result.is_bogon), "{}", section.why);
+    assert_eq!(stub.count(), private.requests);
+    {
+        let seen = seen.lock().unwrap();
+        assert_eq!(seen.len(), private.warnings, "{seen:?}");
+        let named = format!("as {}, which is not a public address", private.names);
+        assert!(seen[0].contains(&named), "{seen:?}");
+    }
+
+    // Only a proxy writes a port, so a lookup of the app's own still refuses one.
+    let client = stub.client().build().expect("build");
+    for case in &section.cases {
+        if case.address != case.asked {
+            let err = client.lookup(&case.address).await.expect_err(&case.address);
+            assert_eq!(err.kind(), ErrorKind::BadRequest, "{}: {err}", case.name);
+        }
+    }
+    assert_eq!(stub.count(), private.requests);
+}
+
+// Anything else reaches the app, and the client, as the selector answered it.
+#[tokio::test]
+async fn only_a_port_or_brackets_are_read_off_an_address() {
+    let stub = Stub::start([]).await;
+    let core = serving(&stub, Options::new()).await;
+    let long = format!("45.83.91.1:{}", "1".repeat(1 << 20));
+    for address in [
+        "45.83.91.1:",
+        "45.83.91.1:123456",
+        "45.83.91.1:https",
+        "45.83.91.1:-1",
+        "45.83.91.1:1:2",
+        "example.com:443",
+        "[45.83.91.1]:443",
+        "[45.83.91.1]",
+        "[2001:4860:4860::8888]443",
+        "[2001:4860:4860::8888]:",
+        "[2001:4860:4860::8888]:123456",
+        "[2001:4860:4860::8888",
+        "[]:443",
+        long.as_str(),
+    ] {
+        let found = Req::from(address).evaluate(&core).await.expect("evaluate");
+
+        assert_eq!(found.ip.as_deref(), Some(address));
+        assert_eq!(found.error.map(|e| e.kind()), Some(ErrorKind::BadRequest), "{address:.60}");
+    }
+    assert_eq!(stub.count(), 0);
+}
+
+// The agents an address may claim are counted under it, whatever port each
+// connection came from.
+#[tokio::test]
+async fn a_crawlers_agent_goes_with_an_address_written_with_its_port() {
+    let stub = Stub::start([answer(PUBLIC_IP, json!({}))]).await;
+    let core = serving(&stub, Options::new().allow_bots(true)).await;
+
+    let address = format!("{PUBLIC_IP}:51234");
+    Req::from(&address)
+        .with("User-Agent", "Googlebot/2.1")
+        .evaluate(&core)
+        .await
+        .expect("evaluate");
+
+    let target = stub.target(&format!("/{PUBLIC_IP}")).expect("the lookup");
+    assert!(target.contains("user_agent=Googlebot"), "{target}");
+}
+
 #[test]
 fn a_condition_read_from_json_is_the_one_written_in_rust() {
     let written = vec![

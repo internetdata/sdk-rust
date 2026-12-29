@@ -37,6 +37,8 @@ pub struct Corpus {
     pub visibility: Visibility,
     pub oauth: Oauth,
     pub middleware: Middleware,
+    #[serde(rename = "baseUrlLogin")]
+    pub base_url_login: BaseUrlLogin,
     #[serde(rename = "crawlerAgents")]
     pub crawler_agents: CrawlerAgents,
     pub vocabulary: Vocabulary,
@@ -622,6 +624,53 @@ pub struct Middleware {
     pub no_key: NoKeyCase,
     #[serde(rename = "longAgent")]
     pub long_agent: LongAgentCase,
+    #[serde(rename = "forwardedPort")]
+    pub forwarded_port: ForwardedPort,
+}
+
+/// Addresses a proxy wrote with their port or brackets, and what a middleware
+/// looks up for each.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ForwardedPort {
+    pub why: String,
+    pub condition: Value,
+    pub cases: Vec<ForwardedPortCase>,
+    pub expect: ForwardedPortExpect,
+    pub private: ForwardedPrivate,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ForwardedPortCase {
+    pub name: String,
+    pub address: String,
+    pub asked: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ForwardedPortExpect {
+    pub blocked: bool,
+    pub requests: usize,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ForwardedPrivate {
+    pub address: String,
+    pub names: String,
+    pub requests: usize,
+    pub warnings: usize,
+}
+
+/// Base URLs whose password ends the host early, and ones that only look it.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BaseUrlLogin {
+    pub why: String,
+    pub refused: Vec<String>,
+    pub accepted: Vec<String>,
 }
 
 /// Lookups that fail for each reason, and what a middleware says of each.
