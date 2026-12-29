@@ -871,23 +871,24 @@ fn corpus_a_base_url_whose_password_ends_the_host_early_is_refused() {
         " https:\t//alice:123/456@api.internetdata.io",
         "https://alice:123/456@api.internetdata.io/v1/..",
         "https://alice:123/x/@localhost:8080",
+        "https://alice:12/3/@gateway/v1",
+        "https://alice:12//@localhost",
+        "https://proxy.example.test/v1/@edge",
     ];
     for url in section.refused.iter().map(String::as_str).chain(also) {
         let err = Client::builder().base_url(url).api_key(KEY).build().expect_err(url);
 
         assert_eq!(err.kind(), ErrorKind::BadRequest, "{url}: {}", section.why);
         let said = format!("{err} {err:?}");
-        for part in ["alice", "123", "456", "internetdata.io", "localhost", "/v1"] {
+        for part in ["alice", "123", "456", "internetdata.io", "localhost", "gateway", "/v1"] {
             assert!(!said.contains(part), "{url} is quoted back: {said}");
         }
         let options = internetdata::middleware::Options::new().base_url(url).api_key(KEY);
         assert!(internetdata::middleware::Core::new(options).is_err(), "{url}");
     }
-    // A path segment past the first may open with a bare `@`, and a login that
-    // is percent-encoded leaves the host where it was written.
+    // A login that is percent-encoded leaves the host where it was written, and
+    // the last `@` before the path ends it.
     let kept = [
-        "https://proxy.example.test/v1/@edge",
-        "https://proxy.example.test/v1/@edge/",
         "https://alice:123%2F456@api.internetdata.io",
         "https://alice@example.com:pw@proxy.example.test/v1",
     ];

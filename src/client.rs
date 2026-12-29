@@ -649,25 +649,16 @@ fn shown(base_url: &str) -> &str {
 
 /// Whether an `@` sits past the host, where a password holding a raw `/`, `?` or
 /// `#` puts one: `https://alice:123/456@api.internetdata.io` names the host
-/// `alice`, and the key would go there. A path segment after the first may still
-/// open with one, as in `/v1/@edge`. Read from the text, since parsing drops a
-/// segment that a later `..` removes.
+/// `alice`, and the key would go there. Any such `@` counts, a path's own too,
+/// since `alice:12/3/@gateway` reads like one. Read from the text, since parsing
+/// drops a segment that a later `..` removes.
 fn splits_a_login(base_url: &str) -> bool {
     // As a URL parser reads it: tabs and newlines dropped, and any run of either
     // slash after the scheme.
     let url = base_url.replace(['\t', '\n', '\r'], "");
     let Some((_, rest)) = url.split_once(':') else { return false };
     let rest = rest.trim_start_matches(['/', '\\']);
-    let Some(host_end) = rest.find(['/', '\\', '?', '#']) else { return false };
-    let past = &rest[host_end..];
-    let (path, tail) = past.split_at(past.find(['?', '#']).unwrap_or(past.len()));
-    tail.contains('@')
-        || path.split(['/', '\\']).skip(1).enumerate().any(|(index, segment)| {
-            let opens = segment
-                .strip_prefix('@')
-                .is_some_and(|name| index > 0 && !name.contains(['@', '.', ':']));
-            segment.contains('@') && !opens
-        })
+    rest.find(['/', '\\', '?', '#']).is_some_and(|host_end| rest[host_end..].contains('@'))
 }
 
 // Written out so a setup printed into a log never shows the key, or a password
@@ -718,8 +709,8 @@ impl ClientBuilder {
     /// key is set. With a key, the key is sent and they are left off: a request
     /// carries one `Authorization` header. A `/`, `?` or `#` in that password is
     /// written percent-encoded. Written as it is, it ends the host early, so
-    /// [`ClientBuilder::build`] refuses an `@` past the host, unless it opens a
-    /// later path segment, as in `/v1/@edge`.
+    /// [`ClientBuilder::build`] refuses a bare `@` past the host: one that
+    /// belongs in a path is written `%40`.
     pub fn base_url(mut self, url: impl Into<String>) -> Self {
         self.base_url = Some(url.into());
         self
