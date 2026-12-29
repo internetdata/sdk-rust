@@ -2,6 +2,15 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.2.2 are described by their release commits.
 
+## 4.9.1 - 2026-12-29
+
+### Fixes
+
+- Middleware: recognize three more crawlers ([`2c9f6cf`](https://github.com/internetdata/sdk-rust/commit/2c9f6cfe70253ec77bbe0a11cc025e443829d66a))
+- Middleware: read an address a proxy wrote with its port ([`5af1deb`](https://github.com/internetdata/sdk-rust/commit/5af1deb17e7492ab6025499c035e0a2d7ae79ed9))
+- Refuse a base URL whose password holds a raw /, ? or # ([`bc188b0`](https://github.com/internetdata/sdk-rust/commit/bc188b026bc196433b279bcf23d3b416f48361e2))
+- Refuse every bare @ past the base URL's host, in a path too ([`20103dd`](https://github.com/internetdata/sdk-rust/commit/20103dd640a9e09069d09a3ad2582d7c00779a58))
+
 ## 4.9.0 - 2026-12-28
 
 ### Features
