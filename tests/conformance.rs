@@ -287,7 +287,12 @@ async fn a_lookup_preserves_absent_versus_false_across_every_plan_shape() {
                     .lookup(&target)
                     .await
                     .map(|result| {
-                        check_place_through_the_accessors(name, &result, &case.expect.members);
+                        check_through_the_accessors(
+                            name,
+                            &result,
+                            &case.expect.members,
+                            &case.body,
+                        );
                         to_wire(&result.answer)
                     })
                     .map_err(|e| {
@@ -368,36 +373,103 @@ fn check_members(name: &str, wire: &Value, expect: &corpus::AnswerMembers) {
     }
 }
 
+/// Each member read off the field of its own name, which is its wire name but
+/// for the two Rust keywords (`r#type`, `r#match`).
+macro_rules! field {
+    ($object:expr, $member:expr, $($field:ident)+) => {
+        match $member {
+            $(name if name == stringify!($field).trim_start_matches("r#") => json!($object.$field),)+
+            name => panic!("{name} has no typed accessor read here"),
+        }
+    };
+}
+
 /// `presentIn` read off the re-encoded wire passes for two members whose fields
-/// are swapped both ways, so each `place` member is read again through the
-/// typed field it should land in, and `is_place` through its own. A member this
-/// does not know fails the suite rather than going unread.
-fn check_place_through_the_accessors(
+/// are swapped both ways, so every member the case names, and every row of its
+/// list, is read again through the typed field it should land in. An object or
+/// a member this does not know fails the suite rather than going unread.
+#[allow(deprecated)]
+fn check_through_the_accessors(
     name: &str,
     result: &internetdata::Lookup,
     expect: &corpus::AnswerMembers,
+    body: &Value,
 ) {
-    if let Some(want) = expect.present.get("is_place") {
-        assert_eq!(json!(result.is_place), *want, "{name}: is_place, read off the result");
+    for (member, want) in &expect.present {
+        let got = field!(result, member.as_str(),
+            ip is_bogon is_vpn is_tor is_relay is_resproxy is_dcproxy is_mobproxy is_ispproxy
+            is_pubproxy is_hosting is_cdn is_bot is_anycast is_carrier is_satellite is_ssh is_smtp
+            is_web is_dns_resolver is_bittorrent is_place hostname cap_reached);
+        assert_eq!(&got, want, "{name}: {member}, read off the result");
     }
-    let Some(members) = expect.present_in.get("place") else { return };
-    let place = result.place.as_deref().unwrap_or_else(|| panic!("{name}: place is absent"));
-    for (member, want) in members {
-        let got = match member.as_str() {
-            "category" => json!(place.category),
-            "name" => json!(place.name),
-            "brand" => json!(place.brand),
-            "latitude" => json!(place.latitude),
-            "longitude" => json!(place.longitude),
-            "coord_precision" => json!(place.coord_precision),
-            "city" => json!(place.city),
-            "region" => json!(place.region),
-            "country" => json!(place.country),
-            "iata" => json!(place.iata),
-            "confidence" => json!(place.confidence),
-            other => panic!("{name}: place.{other} has no typed accessor read here"),
-        };
-        assert_eq!(&got, want, "{name}: place.{member}, read off the typed field");
+    for (object, members) in &expect.present_in {
+        for (member, want) in members {
+            let m = member.as_str();
+            macro_rules! held {
+                ($held:expr, $($field:ident)+) => {{
+                    let held = $held.as_deref().unwrap_or_else(|| panic!("{name}: {object} is absent"));
+                    field!(held, m, $($field)+)
+                }};
+            }
+            let got = match object.as_str() {
+                "location" => field!(result.location, m,
+                    continent continent_name country country_name timezone currency_code
+                    currency_name currency_symbol flag_emoji flag_unicode region region_code city
+                    postal_code latitude longitude accuracy_radius geoname_id dma_code last_changed),
+                "asn" => field!(result.asn, m, asn name domain r#type prefix country rpki_status),
+                "vpn" => held!(result.vpn, provider provider_name confidence last_seen),
+                "tor" => field!(result.tor, m, provider provider_name confidence last_seen),
+                "relay" => field!(result.relay, m, provider provider_name confidence last_seen),
+                "hosting" => held!(result.hosting, provider provider_name confidence last_seen),
+                "cdn" => held!(result.cdn, provider provider_name confidence last_seen),
+                "resproxy" => held!(result.resproxy,
+                    r#match provider provider_name first_seen last_seen hits hits_days_pct providers_num),
+                "dcproxy" => held!(result.dcproxy,
+                    r#match provider provider_name first_seen last_seen hits hits_days_pct providers_num),
+                "mobproxy" => held!(result.mobproxy,
+                    r#match provider provider_name first_seen last_seen hits hits_days_pct providers_num),
+                "ispproxy" => held!(result.ispproxy,
+                    provider provider_name first_seen last_seen confidence),
+                "pubproxy" => held!(result.pubproxy,
+                    entry exit protocols num_ports num_proxies last_seen last_usable),
+                "bot" => held!(result.bot,
+                    provider provider_name agents categories verified identity verified_by
+                    confidence first_seen last_seen),
+                "carrier" => held!(result.carrier, name mcc mnc country confidence),
+                "satellite" => held!(result.satellite,
+                    provider provider_name orbit segment country asn confidence),
+                "ssh" => held!(result.ssh, port banner host_key_fp session_ok first_seen last_seen),
+                "smtp" => held!(result.smtp, port banner session_ok first_seen last_seen),
+                "dns_resolver" => held!(result.dns_resolver,
+                    port recursion_available rcode answer_correct first_seen last_seen),
+                "bittorrent" => held!(result.bittorrent,
+                    verified id_matches_ip first_seen last_seen last_reachable days_seen num_ports
+                    peak_num_ports indexer clients),
+                "place" => held!(result.place,
+                    category name brand latitude longitude coord_precision city region country
+                    iata confidence),
+                "company" => held!(result.company, name domain r#type country),
+                "abuse" => held!(result.abuse,
+                    email name phone address country network validated unvalidated_since),
+                "whois" => held!(result.whois,
+                    id name org country status source domain abuse_email asn),
+                "rwhois" => held!(result.rwhois, id name country source domain abuse_email),
+                "reverse_ip" => held!(result.reverse_ip, total domains),
+                "hosted_domains" => held!(result.hosted_domains, total domains),
+                other => panic!("{name}: {other} has no typed accessor read here"),
+            };
+            assert_eq!(&got, want, "{name}: {object}.{member}, read off the typed field");
+        }
+    }
+    let rows = body.get("web").and_then(Value::as_array).into_iter().flatten();
+    for (at, row) in rows.enumerate() {
+        let held = &result.web.as_deref().unwrap_or_else(|| panic!("{name}: web is absent"))[at];
+        for (member, want) in row.as_object().expect("a web row") {
+            let got = field!(held, member.as_str(),
+                port tls_ok session_ok status_code server location title cert_subject_cn
+                cert_subject_o cert_issuer_dn cert_browser_trusted tls_version first_seen last_seen);
+            assert_eq!(&got, want, "{name}: web[{at}].{member}, read off the typed field");
+        }
     }
 }
 
