@@ -222,6 +222,24 @@ if perl -0777 -ne '
     exit 1
 fi
 
+# serde's derive also reads a struct from an array, field by field, so a detail
+# object served as `[]` came back with nothing in it (4.9.1). Every member that
+# is a model object reads through src/present.rs, which takes an object alone,
+# and one left reading through serde stops the script.
+perl -0777 -pi -e '
+    s/(#\[serde\(rename = "\w+", default, deserialize_with = ")crate::present::not_null(", skip_serializing_if = "Option::is_none"\)\]\s+pub (?:r#)?\w+: Option<Box<models::)/${1}crate::present::optional_object$2/g;
+    s/(#\[serde\(rename = "\w+")(\)\]\s+pub (?:r#)?\w+: Box<models::)/$1, deserialize_with = "crate::present::object"$2/g;
+' src/generated/models/*.rs
+if perl -0777 -ne '
+    while (/(#\[serde\((?:[^\]]|\n)*?\)\])\s+pub (?:r#)?(\w+): (?:Option<)?Box<models::/g) {
+        my ($attribute, $member) = ($1, $2);
+        print "$ARGV: $member\n" unless $attribute =~ /crate::present::(?:optional_)?object"/;
+    }
+' src/generated/models/*.rs | grep . ; then
+    echo "an object member above reads an array as the object: teach this script its shape" >&2
+    exit 1
+fi
+
 # A closed vocabulary in an ANSWER is the API's to extend, and an exhaustive
 # enum failed the whole call on a value it was not built with (2.12.0). Each
 # generated enum is opened: `#[non_exhaustive]`, no `Copy`, and a last variant,

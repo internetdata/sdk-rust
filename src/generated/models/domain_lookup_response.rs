@@ -46,7 +46,7 @@ pub struct DomainLookupResponse {
     #[serde(
         rename = "dns",
         default,
-        deserialize_with = "crate::present::not_null",
+        deserialize_with = "crate::present::optional_object",
         skip_serializing_if = "Option::is_none"
     )]
     pub dns: Option<Box<models::DomainDns>>,
@@ -61,7 +61,7 @@ pub struct DomainLookupResponse {
     #[serde(
         rename = "reverse_ip",
         default,
-        deserialize_with = "crate::present::not_null",
+        deserialize_with = "crate::present::optional_object",
         skip_serializing_if = "Option::is_none"
     )]
     pub reverse_ip: Option<Box<models::DomainReverseIp>>,
@@ -70,35 +70,35 @@ pub struct DomainLookupResponse {
     #[serde(
         rename = "cohosted_domains",
         default,
-        deserialize_with = "crate::present::not_null",
+        deserialize_with = "crate::present::optional_object",
         skip_serializing_if = "Option::is_none"
     )]
     pub cohosted_domains: Option<Box<models::CohostedDomains>>,
     #[serde(
         rename = "reverse_ns",
         default,
-        deserialize_with = "crate::present::not_null",
+        deserialize_with = "crate::present::optional_object",
         skip_serializing_if = "Option::is_none"
     )]
     pub reverse_ns: Option<Box<models::DomainReverseNs>>,
     #[serde(
         rename = "reverse_mx",
         default,
-        deserialize_with = "crate::present::not_null",
+        deserialize_with = "crate::present::optional_object",
         skip_serializing_if = "Option::is_none"
     )]
     pub reverse_mx: Option<Box<models::DomainReverseMx>>,
     #[serde(
         rename = "company",
         default,
-        deserialize_with = "crate::present::not_null",
+        deserialize_with = "crate::present::optional_object",
         skip_serializing_if = "Option::is_none"
     )]
     pub company: Option<Box<models::DomainCompany>>,
     #[serde(
         rename = "ip_ranges",
         default,
-        deserialize_with = "crate::present::not_null",
+        deserialize_with = "crate::present::optional_object",
         skip_serializing_if = "Option::is_none"
     )]
     pub ip_ranges: Option<Box<models::DomainIpRanges>>,
@@ -106,28 +106,28 @@ pub struct DomainLookupResponse {
     #[serde(
         rename = "disposable",
         default,
-        deserialize_with = "crate::present::not_null",
+        deserialize_with = "crate::present::optional_object",
         skip_serializing_if = "Option::is_none"
     )]
     pub disposable: Option<Box<models::DisposableDetail>>,
     #[serde(
         rename = "web",
         default,
-        deserialize_with = "crate::present::not_null",
+        deserialize_with = "crate::present::optional_object",
         skip_serializing_if = "Option::is_none"
     )]
     pub web: Option<Box<models::DomainWeb>>,
     #[serde(
         rename = "redirects",
         default,
-        deserialize_with = "crate::present::not_null",
+        deserialize_with = "crate::present::optional_object",
         skip_serializing_if = "Option::is_none"
     )]
     pub redirects: Option<Box<models::DomainRedirects>>,
     #[serde(
         rename = "backlinks",
         default,
-        deserialize_with = "crate::present::not_null",
+        deserialize_with = "crate::present::optional_object",
         skip_serializing_if = "Option::is_none"
     )]
     pub backlinks: Option<Box<models::DomainBacklinks>>,

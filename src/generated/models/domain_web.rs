@@ -26,7 +26,7 @@ pub struct DomainWeb {
     /// The day it was last read, empty when the crawl holds no page.
     #[serde(rename = "last_seen")]
     pub last_seen: String,
-    #[serde(rename = "links")]
+    #[serde(rename = "links", deserialize_with = "crate::present::object")]
     pub links: Box<models::DomainWebLinks>,
 }
 

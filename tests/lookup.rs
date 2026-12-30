@@ -584,6 +584,54 @@ async fn a_places_detail_of_the_wrong_type_fails_the_call() {
     assert_eq!(err.kind(), ErrorKind::ServerError, "{err}");
 }
 
+/// serde's derive also reads a struct from an array, field by field, so a
+/// detail object served as `[]` came back as one with nothing in it, which is
+/// what a false flag serves.
+#[tokio::test]
+async fn an_object_served_as_an_array_is_a_retried_server_error() {
+    use serde_json::json;
+    let asn = json!([
+        9009,
+        "M247 Europe SRL",
+        "m247global.com",
+        "hosting",
+        "146.70.116.0/24",
+        "RO",
+        "valid"
+    ]);
+    for (member, value) in [
+        ("tor", json!([])),
+        ("relay", json!([])),
+        ("vpn", json!([])),
+        ("hosting", json!([])),
+        ("resproxy", json!([])),
+        ("ispproxy", json!([])),
+        ("pubproxy", json!([])),
+        ("bot", json!([])),
+        ("carrier", json!([])),
+        ("satellite", json!([])),
+        ("ssh", json!([])),
+        ("smtp", json!([])),
+        ("dns_resolver", json!([])),
+        ("bittorrent", json!([])),
+        ("place", json!([])),
+        ("asn", asn),
+    ] {
+        let mut body = answer_value("45.83.91.1");
+        body[member] = value;
+        let stub = Stub::start([("/45.83.91.1".to_owned(), Route::ok(body.to_string()))]).await;
+        let client = stub.client().retries(1).no_cache().build().expect("build");
+
+        let Err(err) = client.lookup("45.83.91.1").await else {
+            panic!("{member}: an array read as an object")
+        };
+
+        assert_eq!(err.kind(), ErrorKind::ServerError, "{member}: {err}");
+        assert_eq!(err.status(), Some(200), "{member}: {err}");
+        assert_eq!(stub.count(), 2, "{member}: an unreadable answer was not retried");
+    }
+}
+
 /// A paid answer's `is_bot` and `bot` say whose bot it is: both read off the
 /// result.
 #[tokio::test]

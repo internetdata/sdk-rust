@@ -18,7 +18,7 @@ pub struct DomainHost {
     #[serde(rename = "ip")]
     pub ip: String,
     /// The network announcing it, as an address lookup's `asn`; every member empty where IP ASN holds none.
-    #[serde(rename = "asn")]
+    #[serde(rename = "asn", deserialize_with = "crate::present::object")]
     pub asn: Box<models::Asn>,
 }
 

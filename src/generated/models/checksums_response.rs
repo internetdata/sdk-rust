@@ -17,7 +17,7 @@ pub struct ChecksumsResponse {
     pub id: String,
     #[serde(rename = "format")]
     pub format: models::DatabaseFormat,
-    #[serde(rename = "checksums")]
+    #[serde(rename = "checksums", deserialize_with = "crate::present::object")]
     pub checksums: Box<models::Checksums>,
 }
 

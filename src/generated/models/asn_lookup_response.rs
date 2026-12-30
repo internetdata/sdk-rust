@@ -171,7 +171,7 @@ pub struct AsnLookupResponse {
     #[serde(
         rename = "reverse_asn",
         default,
-        deserialize_with = "crate::present::not_null",
+        deserialize_with = "crate::present::optional_object",
         skip_serializing_if = "Option::is_none"
     )]
     pub reverse_asn: Option<Box<models::ReverseAsn>>,
@@ -180,7 +180,7 @@ pub struct AsnLookupResponse {
     #[serde(
         rename = "hosted_domains",
         default,
-        deserialize_with = "crate::present::not_null",
+        deserialize_with = "crate::present::optional_object",
         skip_serializing_if = "Option::is_none"
     )]
     pub hosted_domains: Option<Box<models::AsnHostedDomains>>,
