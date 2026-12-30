@@ -2,6 +2,14 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.2.2 are described by their release commits.
 
+## 4.9.2 - 2026-12-30
+
+### Fixes
+
+- Take the published spec of 2026-12-29: new words for a low ISP proxy confidence ([`db24bb5`](https://github.com/internetdata/sdk-rust/commit/db24bb5ddb51274f1eb9890710cf88bae8cee6cf))
+- Middleware: recognize more crawlers ([`0691a5e`](https://github.com/internetdata/sdk-rust/commit/0691a5ead5a22587d250656ec801052e65bc2193))
+- Refuse an array where an object belongs in an answer ([`827235e`](https://github.com/internetdata/sdk-rust/commit/827235eef455bbff4ef1368a80fe6a6d53e6c4aa))
+
 ## 4.9.1 - 2026-12-29
 
 ### Fixes
