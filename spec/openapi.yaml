@@ -13,7 +13,7 @@ info:
     email: support@internetdata.io
     url: https://internetdata.io
   termsOfService: https://internetdata.io/terms
-  version: 2026.12.27.2
+  version: 2026.12.29.6
 servers:
   - url: https://internetdata.io
 tags:
@@ -45,6 +45,15 @@ tags:
   - name: API keys
     description: Creating, listing and rotating credentials.
     x-displayName: API keys
+  - name: Database delivery
+    description: Webhooks and storage that receive each new build.
+    x-displayName: Database delivery
+  - name: Usage
+    description: API usage of the organization, and its usage alerts.
+    x-displayName: Usage
+  - name: Billing
+    description: The plans on sale, and a payment link for each.
+    x-displayName: Billing
   - name: Authorization
     description: Obtaining and revoking tokens.
     x-displayName: Authorization
@@ -407,7 +416,21 @@ paths:
         Creates an API key and returns its secret, which no list ever shows:
         keep it, or reveal it again later.
 
-        Needs the `apikeys.manage` scope.
+        Needs the `apikeys.manage` scope, or an API key with the
+        `apikeys.create` scope, which the console grants as Make narrower
+        keys. A key created by another key is limited to it:
+
+        - Its scopes are scopes of the calling key. `apikeys.create`,
+          `usage.read`, `alerts.manage` and `delivery.manage` cannot be passed
+          on.
+        - Its allowed addresses are within those of the calling key.
+        - It expires no later than the calling key.
+
+        Members who manage API keys receive an email for each key created this
+        way. Revoking the calling key does not revoke the keys it created.
+
+        A new key is accepted within about 30 seconds. Until then it is
+        answered with `401`.
       security:
         - BearerAuth: []
       requestBody:
@@ -424,7 +447,59 @@ paths:
               schema:
                 $ref: '#/components/schemas/AccountCreatedApikey'
         '400':
-          $ref: '#/components/responses/AccountInvalid'
+          $ref: '#/components/responses/AccountCreateInvalid'
+        '401':
+          $ref: '#/components/responses/AccountUnauthorized'
+        '403':
+          $ref: '#/components/responses/AccountExceedsKey'
+        '409':
+          $ref: '#/components/responses/AccountKeyLimit'
+        '429':
+          $ref: '#/components/responses/AccountKeyBusy'
+  /api/v1/iam/apikeys/self/rotate:
+    post:
+      operationId: accountRotateSelf
+      tags:
+        - API keys
+      summary: Rotate self
+      description: |
+        Replaces the secret of the API key that makes the request and returns
+        the new one. The previous secret stops working immediately.
+
+        Needs an API key with the `apikeys.create` scope.
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: The key, with its new secret.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountCreatedApikey'
+        '401':
+          $ref: '#/components/responses/AccountUnauthorized'
+        '403':
+          $ref: '#/components/responses/AccountForbidden'
+  /api/v1/iam/apikeys/self/revoke:
+    post:
+      operationId: accountRevokeSelf
+      tags:
+        - API keys
+      summary: Revoke self
+      description: |
+        Revokes the API key that makes the request. Keys it created are not
+        revoked.
+
+        Needs an API key with the `apikeys.create` scope.
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Revoked.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountRc'
         '401':
           $ref: '#/components/responses/AccountUnauthorized'
         '403':
@@ -527,6 +602,809 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AccountRc'
+  /api/v1/iam/delivery/destinations:
+    get:
+      operationId: deliveryListDestinations
+      tags:
+        - Database delivery
+      summary: List
+      description: |
+        Lists your organization's delivery destinations with their health, and the limit for
+        each kind.
+
+        Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+        database delivery, which asks for the same permission of you.
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: The organization's destinations.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliveryDestinationList'
+        '401':
+          $ref: '#/components/responses/AccountUnauthorized'
+        '403':
+          $ref: '#/components/responses/AccountForbidden'
+    post:
+      operationId: deliveryCreateDestination
+      tags:
+        - Database delivery
+      summary: Create
+      description: |
+        Creates a destination: a webhook that is told about each new build, or storage of
+        yours that each new build is written to. A new destination is a draft, and a draft
+        receives nothing.
+
+        Only `kind` and `name` are required. Everything Update takes can be included, and an
+        invalid field creates nothing.
+
+        The response tells you what to do outside this API. `setup` carries the IAM policies
+        for Amazon S3, the service account and verification file for Google Cloud Storage,
+        or the public key for SFTP, and `signing_secret` is a webhook's secret.
+        `destination.next` is the step to take from there.
+
+        An S3 role can be named before it exists: send the ARN it will have, then create it
+        with `setup.trust_policy`.
+
+        Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+        database delivery, which asks for the same permission of you.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeliveryCreateRequest'
+      responses:
+        '201':
+          description: The destination, with its setup.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliveryDestinationResult'
+        '400':
+          $ref: '#/components/responses/DeliveryInvalid'
+        '401':
+          $ref: '#/components/responses/AccountUnauthorized'
+        '403':
+          $ref: '#/components/responses/AccountForbidden'
+        '409':
+          $ref: '#/components/responses/DeliveryConflict'
+  /api/v1/iam/delivery/destinations/{id}:
+    get:
+      operationId: deliveryGetDestination
+      tags:
+        - Database delivery
+      summary: Get
+      description: |
+        Returns one destination and the `setup` your side needs for it.
+
+        Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+        database delivery, which asks for the same permission of you.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/DeliveryDestinationIdParam'
+      responses:
+        '200':
+          description: The destination, with its setup.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliveryDestinationResult'
+        '401':
+          $ref: '#/components/responses/AccountUnauthorized'
+        '403':
+          $ref: '#/components/responses/AccountForbidden'
+        '404':
+          $ref: '#/components/responses/DeliveryNotFound'
+    put:
+      operationId: deliveryUpdateDestination
+      tags:
+        - Database delivery
+      summary: Update
+      description: |
+        Updates a destination. Fields you leave out keep their values, but `config` replaces
+        the whole of the old one.
+
+        A new location or credential returns the destination to a draft, which delivers
+        again after a passing Test and an Activate.
+
+        Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+        database delivery, which asks for the same permission of you.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/DeliveryDestinationIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeliveryUpdateRequest'
+      responses:
+        '200':
+          description: The destination, with its setup.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliveryDestinationResult'
+        '400':
+          $ref: '#/components/responses/DeliveryInvalid'
+        '401':
+          $ref: '#/components/responses/AccountUnauthorized'
+        '403':
+          $ref: '#/components/responses/AccountForbidden'
+        '404':
+          $ref: '#/components/responses/DeliveryNotFound'
+    delete:
+      operationId: deliveryDeleteDestination
+      tags:
+        - Database delivery
+      summary: Delete
+      description: |
+        Deletes a destination. Nothing more is delivered to it, and files already delivered
+        are not touched.
+
+        Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+        database delivery, which asks for the same permission of you.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/DeliveryDestinationIdParam'
+      responses:
+        '200':
+          description: It succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountRc'
+        '401':
+          $ref: '#/components/responses/AccountUnauthorized'
+        '403':
+          $ref: '#/components/responses/AccountForbidden'
+        '404':
+          $ref: '#/components/responses/DeliveryNotFound'
+  /api/v1/iam/delivery/destinations/{id}/test:
+    post:
+      operationId: deliveryTestDestination
+      tags:
+        - Database delivery
+      summary: Test
+      description: |
+        Checks the destination end to end. Storage has a small file written and deleted; a
+        webhook receives a `database.test` event. Allow 90 seconds for a server that is slow
+        to answer.
+
+        The status is `200` whether or not the check passed: read `ok`, and `steps` for the
+        one that failed. API keys and connected apps share 30 tests an hour per
+        organization.
+
+        Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+        database delivery, which asks for the same permission of you.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/DeliveryDestinationIdParam'
+      responses:
+        '200':
+          description: The result of each step.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliveryTestResult'
+        '401':
+          $ref: '#/components/responses/AccountUnauthorized'
+        '403':
+          $ref: '#/components/responses/AccountForbidden'
+        '404':
+          $ref: '#/components/responses/DeliveryNotFound'
+        '429':
+          $ref: '#/components/responses/DeliveryTooSoon'
+  /api/v1/iam/delivery/destinations/{id}/activate:
+    post:
+      operationId: deliveryActivateDestination
+      tags:
+        - Database delivery
+      summary: Activate
+      description: |
+        Activates a draft. Delivery starts within about a minute with the current build of
+        each database, and continues with every build after it.
+
+        A draft can be activated once it has databases selected and Test has passed on its
+        present settings. When a key or a connected app set the destination up, the members
+        who manage deliveries are emailed.
+
+        Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+        database delivery, which asks for the same permission of you.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/DeliveryDestinationIdParam'
+      responses:
+        '200':
+          description: The destination, with its setup.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliveryDestinationResult'
+        '401':
+          $ref: '#/components/responses/AccountUnauthorized'
+        '403':
+          $ref: '#/components/responses/AccountForbidden'
+        '404':
+          $ref: '#/components/responses/DeliveryNotFound'
+        '409':
+          $ref: '#/components/responses/DeliveryConflict'
+  /api/v1/iam/delivery/destinations/{id}/pause:
+    post:
+      operationId: deliveryPauseDestination
+      tags:
+        - Database delivery
+      summary: Pause
+      description: |
+        Pauses an active destination. A file being sent at that moment still completes.
+
+        Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+        database delivery, which asks for the same permission of you.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/DeliveryDestinationIdParam'
+      responses:
+        '200':
+          description: The destination, with its setup.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliveryDestinationResult'
+        '401':
+          $ref: '#/components/responses/AccountUnauthorized'
+        '403':
+          $ref: '#/components/responses/AccountForbidden'
+        '404':
+          $ref: '#/components/responses/DeliveryNotFound'
+        '409':
+          $ref: '#/components/responses/DeliveryConflict'
+  /api/v1/iam/delivery/destinations/{id}/resume:
+    post:
+      operationId: deliveryResumeDestination
+      tags:
+        - Database delivery
+      summary: Resume
+      description: |
+        Resumes a paused destination and delivers what changed while it was paused. A
+        destination InternetData paused returns `PAUSED_BY_US`: contact support.
+
+        Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+        database delivery, which asks for the same permission of you.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/DeliveryDestinationIdParam'
+      responses:
+        '200':
+          description: The destination, with its setup.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliveryDestinationResult'
+        '401':
+          $ref: '#/components/responses/AccountUnauthorized'
+        '403':
+          $ref: '#/components/responses/AccountForbidden'
+        '404':
+          $ref: '#/components/responses/DeliveryNotFound'
+        '409':
+          $ref: '#/components/responses/DeliveryConflict'
+  /api/v1/iam/delivery/destinations/{id}/deliver:
+    post:
+      operationId: deliveryDeliverNow
+      tags:
+        - Database delivery
+      summary: Deliver now
+      description: |
+        Delivers changed files right away. Set `full` to deliver every file again, at most
+        once an hour for a destination.
+
+        Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+        database delivery, which asks for the same permission of you.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/DeliveryDestinationIdParam'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeliveryNowRequest'
+      responses:
+        '200':
+          description: The delivery is queued.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliveryNowResult'
+        '400':
+          $ref: '#/components/responses/DeliveryInvalid'
+        '401':
+          $ref: '#/components/responses/AccountUnauthorized'
+        '403':
+          $ref: '#/components/responses/AccountForbidden'
+        '404':
+          $ref: '#/components/responses/DeliveryNotFound'
+        '409':
+          $ref: '#/components/responses/DeliveryConflict'
+        '429':
+          $ref: '#/components/responses/DeliveryTooSoon'
+  /api/v1/iam/delivery/destinations/{id}/history:
+    get:
+      operationId: deliveryDestinationHistory
+      tags:
+        - Database delivery
+      summary: Destination history
+      description: |
+        Returns one destination's deliveries and failures from the last 90 days, most recent
+        first.
+
+        Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+        database delivery, which asks for the same permission of you.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/DeliveryDestinationIdParam'
+        - $ref: '#/components/parameters/DeliveryPageParam'
+        - $ref: '#/components/parameters/DeliveryPageSizeParam'
+      responses:
+        '200':
+          description: A page of attempts.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliveryHistory'
+        '401':
+          $ref: '#/components/responses/AccountUnauthorized'
+        '403':
+          $ref: '#/components/responses/AccountForbidden'
+        '404':
+          $ref: '#/components/responses/DeliveryNotFound'
+  /api/v1/iam/delivery/history:
+    get:
+      operationId: deliveryHistory
+      tags:
+        - Database delivery
+      summary: History
+      description: |
+        Returns the deliveries and failures of every destination from the last 90 days, most
+        recent first.
+
+        Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+        database delivery, which asks for the same permission of you.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/DeliveryPageParam'
+        - $ref: '#/components/parameters/DeliveryPageSizeParam'
+      responses:
+        '200':
+          description: A page of attempts.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliveryHistory'
+        '401':
+          $ref: '#/components/responses/AccountUnauthorized'
+        '403':
+          $ref: '#/components/responses/AccountForbidden'
+  /api/v1/iam/delivery/destinations/{id}/webhook-attempts:
+    get:
+      operationId: deliveryWebhookAttempts
+      tags:
+        - Database delivery
+      summary: Webhook attempts
+      description: |
+        Returns the events sent to a webhook with the response each one got.
+
+        Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+        database delivery, which asks for the same permission of you.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/DeliveryDestinationIdParam'
+        - $ref: '#/components/parameters/DeliveryLimitParam'
+        - $ref: '#/components/parameters/DeliveryIteratorParam'
+      responses:
+        '200':
+          description: The events sent, most recent first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliveryWebhookAttempts'
+        '400':
+          $ref: '#/components/responses/DeliveryInvalid'
+        '401':
+          $ref: '#/components/responses/AccountUnauthorized'
+        '403':
+          $ref: '#/components/responses/AccountForbidden'
+        '404':
+          $ref: '#/components/responses/DeliveryNotFound'
+        '409':
+          $ref: '#/components/responses/DeliveryConflict'
+  /api/v1/iam/delivery/destinations/{id}/webhook-attempts/{msg_id}/resend:
+    post:
+      operationId: deliveryResendWebhook
+      tags:
+        - Database delivery
+      summary: Resend
+      description: |
+        Sends a webhook event again.
+
+        Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+        database delivery, which asks for the same permission of you.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/DeliveryDestinationIdParam'
+        - $ref: '#/components/parameters/DeliveryMessageIdParam'
+      responses:
+        '200':
+          description: It succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountRc'
+        '401':
+          $ref: '#/components/responses/AccountUnauthorized'
+        '403':
+          $ref: '#/components/responses/AccountForbidden'
+        '404':
+          $ref: '#/components/responses/DeliveryNotFound'
+        '409':
+          $ref: '#/components/responses/DeliveryConflict'
+  /api/v1/iam/delivery/destinations/{id}/secret:
+    get:
+      operationId: deliveryRevealSecret
+      tags:
+        - Database delivery
+      summary: Signing secret
+      description: |
+        Returns a webhook's signing secret, which your endpoint verifies each event with.
+
+        Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+        database delivery, which asks for the same permission of you.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/DeliveryDestinationIdParam'
+      responses:
+        '200':
+          description: The signing secret.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliverySecret'
+        '401':
+          $ref: '#/components/responses/AccountUnauthorized'
+        '403':
+          $ref: '#/components/responses/AccountForbidden'
+        '404':
+          $ref: '#/components/responses/DeliveryNotFound'
+        '409':
+          $ref: '#/components/responses/DeliveryConflict'
+  /api/v1/iam/delivery/destinations/{id}/secret/rotate:
+    post:
+      operationId: deliveryRotateSecret
+      tags:
+        - Database delivery
+      summary: Rotate secret
+      description: |
+        Replaces a webhook's signing secret and returns the new one. Events verify against
+        the previous secret for another 24 hours.
+
+        Needs the `delivery.manage` scope. Give it to a key in the console as Manage
+        database delivery, which asks for the same permission of you.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/DeliveryDestinationIdParam'
+      responses:
+        '200':
+          description: The new signing secret.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliveryRotatedSecret'
+        '401':
+          $ref: '#/components/responses/AccountUnauthorized'
+        '403':
+          $ref: '#/components/responses/AccountForbidden'
+        '404':
+          $ref: '#/components/responses/DeliveryNotFound'
+        '409':
+          $ref: '#/components/responses/DeliveryConflict'
+  /api/v1/iam/usage:
+    get:
+      operationId: usageSeries
+      tags:
+        - Usage
+      summary: Series
+      description: |
+        Returns the number of requests the organization made in each interval of a period.
+        Intervals are hours for a period of up to 14 days, and days for a longer one. The
+        default period is the last 30 days.
+
+        Without `by`, the counts are the ones the quota and invoices use, and `exact` is
+        `true` for a period that starts within the last 90 days. With `by`, the counts come
+        from the request log, which includes refused requests.
+
+        Requires the `usage.read` scope. The console grants it to an API key as See usage.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UsageSinceParam'
+        - $ref: '#/components/parameters/UsageUntilParam'
+        - name: by
+          in: query
+          required: false
+          description: Returns one series for each response status or each API key.
+          schema:
+            type: string
+            enum:
+              - status
+              - key
+      responses:
+        '200':
+          description: The request counts.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Usage'
+        '400':
+          $ref: '#/components/responses/UsageInvalid'
+        '401':
+          $ref: '#/components/responses/AccountUnauthorized'
+        '403':
+          $ref: '#/components/responses/AccountForbidden'
+        '429':
+          $ref: '#/components/responses/UsageTooSoon'
+  /api/v1/iam/usage/top:
+    get:
+      operationId: usageTop
+      tags:
+        - Usage
+      summary: Top values
+      description: >
+        Returns the most frequent values of one property of the organization's requests, or
+
+        of the addresses it looked up.
+
+
+        | `by` | Counts |
+
+        |---|---|
+
+        | `status`, `key` | Requests, by response status or by API key |
+
+        | `client_ip`, `user_agent` | Requests, by source. The 50 most frequent values, with a null
+        `total` |
+
+        | `dataset` | Address lookups, by the dataset the address is in. One address can count in
+        several |
+
+        | `country`, `asn`, `company_type` | Address lookups, by a property of the address |
+
+        | `kind` | All lookups, by type: address, AS number or domain |
+
+
+        Lookups are classified once a day, for the previous UTC day. `through` is the last
+
+        day included.
+
+
+        Requires the `usage.read` scope. The console grants it to an API key as See usage.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UsageSinceParam'
+        - $ref: '#/components/parameters/UsageUntilParam'
+        - name: by
+          in: query
+          required: true
+          description: The property to count.
+          schema:
+            type: string
+            enum:
+              - status
+              - key
+              - client_ip
+              - user_agent
+              - dataset
+              - kind
+              - country
+              - asn
+              - company_type
+      responses:
+        '200':
+          description: The values and their counts.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsageRanking'
+        '400':
+          $ref: '#/components/responses/UsageInvalid'
+        '401':
+          $ref: '#/components/responses/AccountUnauthorized'
+        '403':
+          $ref: '#/components/responses/AccountForbidden'
+        '429':
+          $ref: '#/components/responses/UsageTooSoon'
+  /api/v1/iam/usage/alerts:
+    get:
+      operationId: usageListAlerts
+      tags:
+        - Usage
+      summary: List alerts
+      description: |
+        Returns the organization's usage alerts. A usage alert emails the members of the
+        organization when usage since the quota last reset, which is `window_start` in
+        `https://api.internetdata.io/api/v1/entitlement`, reaches a percentage of the quota. Each
+        member can turn the emails off. New organizations have alerts at 70% and 100%.
+
+        Requires the `usage.read` scope or the `alerts.manage` scope.
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: The alerts, and the maximum number of them.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsageAlertList'
+        '401':
+          $ref: '#/components/responses/AccountUnauthorized'
+        '403':
+          $ref: '#/components/responses/AccountForbidden'
+    post:
+      operationId: usageCreateAlert
+      tags:
+        - Usage
+      summary: Create alert
+      description: |
+        Creates a usage alert. A threshold above 100 applies to plans that allow usage beyond
+        the quota.
+
+        Requires the `alerts.manage` scope. A member with permission to change organization
+        settings grants it to an API key as Manage usage alerts.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UsageAlertCreateRequest'
+      responses:
+        '201':
+          description: The new alert.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsageAlertResult'
+        '400':
+          $ref: '#/components/responses/UsageInvalid'
+        '401':
+          $ref: '#/components/responses/AccountUnauthorized'
+        '403':
+          $ref: '#/components/responses/AccountForbidden'
+        '409':
+          $ref: '#/components/responses/UsageAlertConflict'
+  /api/v1/iam/usage/alerts/{id}:
+    put:
+      operationId: usageUpdateAlert
+      tags:
+        - Usage
+      summary: Update alert
+      description: |
+        Updates the name or the threshold of a usage alert. Omitted fields keep their value.
+
+        Requires the `alerts.manage` scope. A member with permission to change organization
+        settings grants it to an API key as Manage usage alerts.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UsageAlertIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UsageAlertUpdateRequest'
+      responses:
+        '200':
+          description: The updated alert.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsageAlertResult'
+        '400':
+          $ref: '#/components/responses/UsageInvalid'
+        '401':
+          $ref: '#/components/responses/AccountUnauthorized'
+        '403':
+          $ref: '#/components/responses/AccountForbidden'
+        '404':
+          $ref: '#/components/responses/UsageAlertNotFound'
+        '409':
+          $ref: '#/components/responses/UsageAlertConflict'
+    delete:
+      operationId: usageDeleteAlert
+      tags:
+        - Usage
+      summary: Delete alert
+      description: |
+        Deletes a usage alert. A deleted default alert is not created again.
+
+        Requires the `alerts.manage` scope. A member with permission to change organization
+        settings grants it to an API key as Manage usage alerts.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UsageAlertIdParam'
+      responses:
+        '200':
+          description: The alert is deleted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountRc'
+        '401':
+          $ref: '#/components/responses/AccountUnauthorized'
+        '403':
+          $ref: '#/components/responses/AccountForbidden'
+        '404':
+          $ref: '#/components/responses/UsageAlertNotFound'
+  /api/v1/iam/billing/plans:
+    get:
+      operationId: billingPlans
+      tags:
+        - Billing
+      summary: Plans
+      description: >
+        Returns the plans on sale with their prices, the plan the organization is on, and a payment
+
+        link for each price.
+
+
+        A payment link opens the console, where a member with permission to manage billing signs in,
+
+        reviews the charge and pays. It is bound to the organization of the credential. No request
+        to
+
+        this API makes a payment.
+
+
+        Any active API key can make this request, whatever its scopes. An OAuth token requires the
+
+        `org.read` scope.
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: The current plan and the plans on sale.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BillingPlans'
+        '400':
+          $ref: '#/components/responses/UsageInvalid'
+        '401':
+          $ref: '#/components/responses/AccountUnauthorized'
+        '403':
+          $ref: '#/components/responses/AccountForbidden'
   /.well-known/oauth-authorization-server:
     get:
       operationId: oauthMetadata
@@ -2745,6 +3623,30 @@ components:
         type: string
         pattern: ^[0-9]{8}\.[a-z0-9]{6}$
         example: 20261105.0t53s5
+    UsageSinceParam:
+      name: since
+      in: query
+      required: false
+      description: Start of the period, inclusive, in RFC 3339 format with an offset.
+      schema:
+        type: string
+        format: date-time
+    UsageUntilParam:
+      name: until
+      in: query
+      required: false
+      description: End of the period, exclusive, in RFC 3339 format with an offset. Defaults to the present.
+      schema:
+        type: string
+        format: date-time
+    UsageAlertIdParam:
+      name: id
+      in: path
+      required: true
+      description: The ID of the alert.
+      schema:
+        type: string
+        format: uuid
     ApikeyIdParam:
       name: id
       in: path
@@ -2753,6 +3655,63 @@ components:
       schema:
         type: string
         format: uuid
+    DeliveryDestinationIdParam:
+      name: id
+      in: path
+      required: true
+      description: |
+        The destination's ID, as returned by List.
+      schema:
+        type: string
+        format: uuid
+    DeliveryMessageIdParam:
+      name: msg_id
+      in: path
+      required: true
+      description: |
+        The `msg_id` of the event, as returned by Webhook attempts.
+      schema:
+        type: string
+    DeliveryPageParam:
+      name: page
+      in: query
+      required: false
+      description: |
+        The page to return, starting at 1.
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    DeliveryPageSizeParam:
+      name: page_size
+      in: query
+      required: false
+      description: |
+        The number of attempts per page.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 25
+    DeliveryLimitParam:
+      name: limit
+      in: query
+      required: false
+      description: |
+        The number of events to return.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 250
+        default: 50
+    DeliveryIteratorParam:
+      name: iterator
+      in: query
+      required: false
+      description: |
+        The `next` value of the previous response.
+      schema:
+        type: string
   schemas:
     Error:
       type: object
@@ -3039,6 +3998,146 @@ components:
         sha512:
           type: string
           description: Hex-encoded SHA-512 digest.
+    BillingPlans:
+      type: object
+      description: The current plan of the organization and the plans on sale.
+      properties:
+        rc:
+          type: string
+          description: The outcome. `SUCCESS` on success; otherwise the reason.
+        currency:
+          type: string
+          description: ISO 4217 code of every amount in the response.
+        current:
+          $ref: '#/components/schemas/BillingOrgPlan'
+        scheduled:
+          type: object
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/BillingScheduledPlan'
+          description: >-
+            A plan change that takes effect at the end of the paid period, a cancellation included,
+            or `null`.
+        blocked_by:
+          type: string
+          nullable: true
+          description: |
+            The reason no price has a payment link:
+
+            - `BILLING`: a member opens Billing in the console first, which shows what to do.
+            - `MANAGED`: the plan was set by InternetData or bought through a marketplace.
+
+            `null` when prices have links. Other values can be added.
+        plans:
+          type: array
+          description: The plans on sale, without the free plan.
+          items:
+            $ref: '#/components/schemas/BillingPlan'
+      required:
+        - rc
+        - currency
+        - current
+        - scheduled
+        - blocked_by
+        - plans
+    BillingOrgPlan:
+      type: object
+      description: The plan of the organization.
+      properties:
+        key:
+          type: string
+          description: Permanent identifier of the plan.
+        name:
+          type: string
+          description: Display name of the plan.
+        interval:
+          type: string
+          nullable: true
+          description: Billing interval, `month` or `year`. `null` for a plan without one.
+      required:
+        - key
+        - name
+        - interval
+    BillingScheduledPlan:
+      type: object
+      description: A scheduled plan change.
+      properties:
+        key:
+          type: string
+          description: Permanent identifier of the plan.
+        name:
+          type: string
+          description: Display name of the plan.
+        interval:
+          type: string
+          nullable: true
+          description: Billing interval, `month` or `year`. `null` for a plan without one.
+        effective_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: The time the change takes effect.
+      required:
+        - key
+        - name
+        - interval
+        - effective_at
+    BillingPlan:
+      type: object
+      description: A plan on sale.
+      properties:
+        key:
+          type: string
+          description: Permanent identifier of the plan.
+        name:
+          type: string
+          description: Display name of the plan.
+        tier:
+          type: string
+          description: The field tier, which sets the fields a lookup returns.
+        requests_per_month:
+          type: integer
+          format: int64
+          description: The quota, in requests per month.
+        overage_cents_per_1000:
+          type: number
+          nullable: true
+          description: >-
+            Price in cents of 1,000 requests beyond the quota, charged only after a member allows
+            them in the console. `null` when the plan has none.
+        prices:
+          type: array
+          description: The price at each billing interval.
+          items:
+            $ref: '#/components/schemas/BillingPrice'
+      required:
+        - key
+        - name
+        - tier
+        - requests_per_month
+        - overage_cents_per_1000
+        - prices
+    BillingPrice:
+      type: object
+      description: A price and its payment link.
+      properties:
+        interval:
+          type: string
+          description: '`month` or `year`.'
+        amount_cents:
+          type: integer
+          format: int64
+          description: Price in cents for one interval, before any sales tax.
+        payment_url:
+          type: string
+          nullable: true
+          description: >-
+            Console page where a member reviews the charge and pays. `null` when there is nothing to
+            buy at this price, as for the current plan.
+      required:
+        - interval
+        - amount_cents
+        - payment_url
     AccountRc:
       type: object
       properties:
@@ -3248,8 +4347,23 @@ components:
           items:
             type: string
           description: >-
-            What the new key may do. Omit for a key that carries no named scope, which is the safe
-            default.
+            What the new key may do: `ip.lookup` for lookups, `db.download` for database downloads.
+            Required when an API key makes the request. For an access token, omit it for a key that
+            carries no named scope, which is the safe default.
+        allowed_cidrs:
+          type: array
+          items:
+            type: string
+          description: >-
+            The IP addresses and CIDR ranges the key accepts requests from. Defaults to any address,
+            or to the list of the calling key.
+        expires:
+          type: string
+          format: date-time
+          nullable: true
+          description: >-
+            When the key expires, in RFC 3339 format with an offset, such as `2027-04-01T00:00:00Z`.
+            Defaults to never, or to the expiry of the calling key.
       required:
         - name
     AccountCreatedApikey:
@@ -3275,6 +4389,11 @@ components:
           type: array
           items:
             type: string
+        expires:
+          type: string
+          format: date-time
+          nullable: true
+          description: When a new key expires, or null if it does not. Omitted after a rotation.
       required:
         - rc
         - id
@@ -3290,6 +4409,1052 @@ components:
       required:
         - rc
         - key
+    DeliveryCreateRequest:
+      type: object
+      description: |
+        The destination to create.
+      properties:
+        kind:
+          type: string
+          enum:
+            - webhook
+            - s3
+            - s3_compatible
+            - gcs
+            - azure_blob
+            - sftp
+            - ftps
+          description: |
+            The type of destination.
+        name:
+          type: string
+          maxLength: 80
+          description: |
+            A label of your own.
+        config:
+          type: object
+          additionalProperties: true
+          description: >
+            The location. Its fields depend on `kind`:
+
+
+            | Kind | Fields |
+
+            |---|---|
+
+            | `webhook` | `url` |
+
+            | `s3` | `bucket`, `region`, `roleArn`, `prefix` |
+
+            | `s3_compatible` | `endpoint`, `bucket`, `region`, `prefix`, `pathStyle` |
+
+            | `gcs` | `bucket`, `prefix` |
+
+            | `azure_blob` | `prefix` (account and container are read from `sas_url`) |
+
+            | `sftp` | `host`, `port`, `username`, `path`, and `auth`: `key` or `password` |
+
+            | `ftps` | `host`, `port`, `username`, `path`, `skipCertVerify`, and `tls`: `explicit`
+            or `implicit` |
+
+
+            The folder (`prefix` or `path`) and the port are optional.
+        secret:
+          type: object
+          additionalProperties:
+            type: string
+          description: |
+            The credential: `accessKeyId` with `secretAccessKey` for `s3_compatible`, or
+            `password` for `ftps` and password logins over `sftp`. It is stored
+            encrypted and no response contains it.
+        sas_url:
+          type: string
+          description: |
+            The container SAS URL for `azure_blob`, with read, add, create, write,
+            delete and list permissions.
+        mode:
+          $ref: '#/components/schemas/DeliveryMode'
+        retention_days:
+          type: integer
+          minimum: 1
+          maximum: 3650
+          nullable: true
+          description: |
+            The number of days `archive` keeps a build. Null keeps every build.
+        files:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeliveryFileChoice'
+          description: |
+            The databases to deliver and their formats. This replaces the present
+            selection.
+      required:
+        - kind
+        - name
+    DeliveryUpdateRequest:
+      type: object
+      description: |
+        The fields to change.
+      properties:
+        name:
+          type: string
+          maxLength: 80
+          description: |
+            A label of your own.
+        config:
+          type: object
+          additionalProperties: true
+          description: >
+            The location. Its fields depend on `kind`:
+
+
+            | Kind | Fields |
+
+            |---|---|
+
+            | `webhook` | `url` |
+
+            | `s3` | `bucket`, `region`, `roleArn`, `prefix` |
+
+            | `s3_compatible` | `endpoint`, `bucket`, `region`, `prefix`, `pathStyle` |
+
+            | `gcs` | `bucket`, `prefix` |
+
+            | `azure_blob` | `prefix` (account and container are read from `sas_url`) |
+
+            | `sftp` | `host`, `port`, `username`, `path`, and `auth`: `key` or `password` |
+
+            | `ftps` | `host`, `port`, `username`, `path`, `skipCertVerify`, and `tls`: `explicit`
+            or `implicit` |
+
+
+            The folder (`prefix` or `path`) and the port are optional.
+        secret:
+          type: object
+          additionalProperties:
+            type: string
+          description: |
+            The credential: `accessKeyId` with `secretAccessKey` for `s3_compatible`, or
+            `password` for `ftps` and password logins over `sftp`. It is stored
+            encrypted and no response contains it.
+        sas_url:
+          type: string
+          description: |
+            The container SAS URL for `azure_blob`, with read, add, create, write,
+            delete and list permissions.
+        mode:
+          $ref: '#/components/schemas/DeliveryMode'
+        retention_days:
+          type: integer
+          minimum: 1
+          maximum: 3650
+          nullable: true
+          description: |
+            The number of days `archive` keeps a build. Null keeps every build.
+        files:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeliveryFileChoice'
+          description: |
+            The databases to deliver and their formats. This replaces the present
+            selection.
+        reset_host_key:
+          type: boolean
+          enum:
+            - true
+          description: |
+            Forgets the pinned host key of an `sftp` server whose key you replaced. The
+            next test pins the new one.
+    DeliveryMode:
+      type: string
+      enum:
+        - mirror
+        - archive
+      description: |
+        `mirror` (the default) overwrites each file with the new build. `archive` writes
+        each build to a dated folder.
+    DeliveryFileChoice:
+      type: object
+      description: |
+        A database in one format.
+      properties:
+        dataset_id:
+          type: string
+          description: |
+            The database ID the download API uses, for example `ip_company_v1`.
+        format:
+          type: string
+          description: |
+            One of the database's formats, for example `csvgz` or `mmdb`. A webhook
+            covers all of them whichever is given.
+      required:
+        - dataset_id
+        - format
+    DeliveryDestinationResult:
+      type: object
+      description: |
+        A destination and its setup.
+      properties:
+        rc:
+          type: string
+          description: |
+            The outcome. `SUCCESS` on success; otherwise the reason.
+        destination:
+          allOf:
+            - $ref: '#/components/schemas/DeliveryDestination'
+          description: |
+            The destination after the call.
+        setup:
+          type: object
+          additionalProperties: true
+          description: >
+            What to configure outside InternetData. It depends on the kind, and a value
+
+            that needs your bucket's name is null until you send one.
+
+
+            - `s3`: `trust_policy`, `permissions_policy` and `external_id`
+
+            - `s3_compatible`: `permissions_policy`, if the storage is AWS
+
+            - `gcs`: `service_account`, the `role` to grant it, and `verification_file` (`path`,
+            `contents`)
+
+            - `azure_blob`: `sas_permissions`
+
+            - `sftp`: `public_key`
+        signing_secret:
+          type: string
+          description: |
+            The webhook's signing secret, returned when it is created with a `url`.
+      required:
+        - rc
+        - destination
+        - setup
+    DeliveryDestinationList:
+      type: object
+      description: |
+        All of an organization's destinations.
+      properties:
+        rc:
+          type: string
+          description: |
+            The outcome. `SUCCESS` on success; otherwise the reason.
+        destinations:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeliveryDestination'
+          description: |
+            The destinations, in the order they were created.
+        limits:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/DeliveryLimit'
+          description: |
+            The limit for each kind of destination. Contact us to raise one.
+      required:
+        - rc
+        - destinations
+        - limits
+    DeliveryLimit:
+      type: object
+      description: |
+        The limit for a kind of destination.
+      properties:
+        max:
+          type: integer
+          description: |
+            The most the organization may have.
+        used:
+          type: integer
+          description: |
+            The number it has.
+      required:
+        - max
+        - used
+    DeliveryDestination:
+      type: object
+      description: |
+        A webhook or storage that new builds are delivered to.
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: |
+            The destination's ID.
+        kind:
+          type: string
+          description: |
+            One of `webhook`, `s3`, `s3_compatible`, `gcs`, `azure_blob`, `sftp`,
+            `ftps`.
+        name:
+          type: string
+          description: |
+            Your label for it.
+        state:
+          type: string
+          description: |
+            `draft`, `active` or `paused`.
+        next:
+          type: string
+          nullable: true
+          description: |
+            The next step for a draft: `configure`, `choose_files`, `test` or
+            `activate`. Null for any other state.
+        target:
+          type: string
+          description: |
+            The location as a single string, empty until it is configured.
+        config:
+          type: object
+          additionalProperties: true
+          description: |
+            The location's fields. Credentials are never included.
+        mode:
+          type: string
+          nullable: true
+          description: |
+            `mirror` or `archive`, or null for a webhook.
+        retention_days:
+          type: integer
+          nullable: true
+          description: |
+            The days `archive` keeps a build, or null to keep every build.
+        files:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeliveryFile'
+          description: |
+            The selected databases, with the build of each that was last delivered.
+        host_key_fingerprints:
+          type: array
+          items:
+            type: string
+          description: |
+            The pinned host key fingerprints of an `sftp` server.
+        paused_reason:
+          type: string
+          nullable: true
+          description: |
+            Who or what paused it: `user`, `failing` after three days of failures, or
+            `admin` for InternetData.
+        failing_since:
+          type: string
+          format: date-time
+          nullable: true
+          description: |
+            The first failure since the last success, or null.
+        last_error:
+          type: string
+          nullable: true
+          description: |
+            The most recent failure, led by its code.
+        last_success:
+          type: string
+          format: date-time
+          nullable: true
+          description: |
+            The last time a delivery completed.
+        verified:
+          type: string
+          format: date-time
+          nullable: true
+          description: |
+            The last time Test passed on the present settings.
+        set_up_by:
+          type: object
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/DeliverySetUpBy'
+          description: |
+            The API key or connected app that set its present location, or null if a
+            member did so in the console.
+        created:
+          type: string
+          format: date-time
+          description: |
+            When it was created.
+        updated:
+          type: string
+          format: date-time
+          description: |
+            When it was last changed.
+      required:
+        - id
+        - kind
+        - name
+        - state
+        - next
+        - target
+        - config
+        - mode
+        - retention_days
+        - files
+        - host_key_fingerprints
+        - paused_reason
+        - failing_since
+        - last_error
+        - last_success
+        - verified
+        - set_up_by
+        - created
+        - updated
+    DeliveryFile:
+      type: object
+      description: |
+        A selected database and its last delivery.
+      properties:
+        dataset_id:
+          type: string
+          description: |
+            The database ID.
+        format:
+          type: string
+          description: |
+            The format, or `*` for a webhook.
+        build:
+          type: string
+          nullable: true
+          description: |
+            The build last delivered, or null if none has been.
+        sha256:
+          type: string
+          nullable: true
+          description: |
+            The SHA-256 of the delivered file.
+        path:
+          type: string
+          nullable: true
+          description: |
+            The file's path within the destination.
+        delivered:
+          type: string
+          format: date-time
+          nullable: true
+          description: |
+            When it was delivered.
+      required:
+        - dataset_id
+        - format
+        - build
+        - sha256
+        - path
+        - delivered
+    DeliverySetUpBy:
+      type: object
+      description: |
+        The API key or app behind a destination.
+      properties:
+        type:
+          type: string
+          description: |
+            `apikey` or `oauth`.
+        id:
+          type: string
+          description: |
+            The ID of the key or app.
+        name:
+          type: string
+          nullable: true
+          description: |
+            The name of the key or app, or null once it has been removed.
+      required:
+        - type
+        - id
+        - name
+    DeliveryTestResult:
+      type: object
+      description: |
+        The outcome of a test.
+      properties:
+        rc:
+          type: string
+          description: |
+            `SUCCESS` if the test ran, including when it failed.
+        ok:
+          type: boolean
+          description: |
+            True if every required step passed.
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeliveryTestStep'
+          description: |
+            Each step, in the order it ran.
+        fingerprints:
+          type: array
+          items:
+            type: string
+          description: |
+            The host key fingerprints an `sftp` server presented.
+      required:
+        - rc
+        - ok
+        - steps
+    DeliveryTestStep:
+      type: object
+      description: |
+        A single check.
+      properties:
+        step:
+          type: string
+          description: |
+            The name of the check.
+        ok:
+          type: boolean
+          description: |
+            True if it passed.
+        warning:
+          type: boolean
+          description: |
+            True if it failed without preventing delivery.
+        code:
+          type: string
+          description: |
+            The failure's code, for example `ACCESS_DENIED`.
+        detail:
+          type: string
+          description: |
+            The message from the server or provider.
+      required:
+        - step
+        - ok
+    DeliveryNowRequest:
+      type: object
+      description: |
+        Options for the delivery.
+      properties:
+        full:
+          type: boolean
+          default: false
+          description: |
+            Deliver every file, including those that have not changed.
+    DeliveryNowResult:
+      type: object
+      description: |
+        The delivery that was requested.
+      properties:
+        rc:
+          type: string
+          description: |
+            The outcome. `SUCCESS` on success; otherwise the reason.
+        due:
+          type: integer
+          description: |
+            The number of files to be delivered; 0 means the destination is up to date.
+            Absent if it could not be determined.
+      required:
+        - rc
+    DeliveryHistory:
+      type: object
+      description: |
+        Delivery attempts, one page at a time.
+      properties:
+        rc:
+          type: string
+          description: |
+            The outcome. `SUCCESS` on success; otherwise the reason.
+        total:
+          type: integer
+          description: |
+            The number of attempts across all pages.
+        attempts:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeliveryAttempt'
+          description: |
+            The attempts on this page.
+      required:
+        - rc
+        - total
+        - attempts
+    DeliveryAttempt:
+      type: object
+      description: |
+        An attempt to deliver a file, or a test.
+      properties:
+        id:
+          type: string
+          description: |
+            The attempt's ID.
+        destination_id:
+          type: string
+          format: uuid
+          description: |
+            The destination's ID.
+        destination_name:
+          type: string
+          description: |
+            The destination's label.
+        kind:
+          type: string
+          description: |
+            The kind of destination.
+        dataset_id:
+          type: string
+          nullable: true
+          description: |
+            The database ID, or null for a test.
+        format:
+          type: string
+          nullable: true
+          description: |
+            The file format.
+        build:
+          type: string
+          nullable: true
+          description: |
+            The build the file belongs to.
+        outcome:
+          type: string
+          description: |
+            `ok`, `failed`, `denied` (not licensed) or `expired` (the license ended).
+        trigger:
+          type: string
+          description: |
+            `release` for a new build, `retry` after a failure, `manual` for Deliver
+            now, `test`, or `cleanup` when `archive` removes old builds.
+        error_code:
+          type: string
+          nullable: true
+          description: |
+            The failure's code.
+        error:
+          type: string
+          nullable: true
+          description: |
+            The failure's message.
+        bytes:
+          type: integer
+          format: int64
+          nullable: true
+          description: |
+            The size of the file in bytes.
+        duration_ms:
+          type: integer
+          format: int64
+          nullable: true
+          description: |
+            The duration in milliseconds.
+        created:
+          type: string
+          format: date-time
+          description: |
+            When the attempt was made.
+      required:
+        - id
+        - destination_id
+        - destination_name
+        - kind
+        - dataset_id
+        - format
+        - build
+        - outcome
+        - trigger
+        - error_code
+        - error
+        - bytes
+        - duration_ms
+        - created
+    DeliveryWebhookAttempts:
+      type: object
+      description: |
+        Webhook events with their responses.
+      properties:
+        rc:
+          type: string
+          description: |
+            The outcome. `SUCCESS` on success; otherwise the reason.
+        attempts:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeliveryWebhookAttempt'
+          description: |
+            The events, most recent first.
+        next:
+          type: string
+          nullable: true
+          description: |
+            Pass this as `iterator` to get older events. Null when there are none.
+      required:
+        - rc
+        - attempts
+        - next
+    DeliveryWebhookAttempt:
+      type: object
+      description: |
+        A webhook event as it was sent.
+      properties:
+        id:
+          type: string
+          description: |
+            The attempt's ID.
+        msg_id:
+          type: string
+          description: |
+            The event's ID, which stays the same when it is sent again.
+        event_type:
+          type: string
+          nullable: true
+          description: |
+            The event's type, for example `database.updated`.
+        dataset:
+          type: string
+          nullable: true
+          description: |
+            The database ID the event concerns.
+        status_code:
+          type: integer
+          description: |
+            The HTTP status your endpoint returned, or 0 if it returned none.
+        status:
+          type: integer
+          description: |
+            0 succeeded, 1 pending, 2 failed, 3 sending.
+        response:
+          type: string
+          description: |
+            The start of the response body.
+        created:
+          type: string
+          format: date-time
+          description: |
+            When the event was sent.
+      required:
+        - id
+        - msg_id
+        - event_type
+        - dataset
+        - status_code
+        - status
+        - response
+        - created
+    DeliverySecret:
+      type: object
+      description: |
+        The signing secret of a webhook.
+      properties:
+        rc:
+          type: string
+          description: |
+            The outcome. `SUCCESS` on success; otherwise the reason.
+        secret:
+          type: string
+          description: |
+            The secret, beginning `whsec_`.
+      required:
+        - rc
+        - secret
+    DeliveryRotatedSecret:
+      type: object
+      description: |
+        The replaced signing secret of a webhook.
+      properties:
+        rc:
+          type: string
+          description: |
+            The outcome. `SUCCESS` on success; otherwise the reason.
+        signing_secret:
+          type: string
+          description: |
+            The new secret. The rotation succeeded even if this is absent; call Signing
+            secret to read it.
+      required:
+        - rc
+    DeliveryRefusal:
+      type: object
+      description: |
+        A refused request.
+      properties:
+        rc:
+          type: string
+          description: |
+            The reason the request was refused.
+        errors:
+          type: array
+          items:
+            type: string
+          description: |
+            The invalid fields, each with a code. Present for `INVALID`.
+        limit:
+          type: integer
+          description: |
+            The organization's limit. Present for `LIMIT_REACHED`.
+        retry_after:
+          type: string
+          format: date-time
+          description: |
+            When the request will be accepted. Present for `TOO_SOON`.
+      required:
+        - rc
+    Usage:
+      type: object
+      description: Request counts for a period.
+      properties:
+        rc:
+          type: string
+          description: The outcome. `SUCCESS` on success; otherwise the reason.
+        since:
+          type: string
+          format: date-time
+          description: Start of the period, rounded down to an interval.
+        until:
+          type: string
+          format: date-time
+          description: End of the period, rounded up to an interval.
+        grain:
+          type: string
+          enum:
+            - hour
+            - day
+          description: The length of an interval.
+        exact:
+          type: boolean
+          description: Whether the counts are those used for the quota and invoices.
+        total:
+          type: integer
+          format: int64
+          description: The sum of all series.
+        series:
+          type: array
+          items:
+            $ref: '#/components/schemas/UsageSeries'
+          description: Request counts for one value.
+      required:
+        - rc
+        - since
+        - until
+        - grain
+        - exact
+        - total
+        - series
+    UsageSeries:
+      type: object
+      description: Request counts for one value.
+      properties:
+        value:
+          type: string
+          description: The response status or the ID of the API key, or `all` without `by`.
+        label:
+          type: string
+          description: The name of the API key. Empty for other series and for deleted keys.
+        total:
+          type: integer
+          format: int64
+          description: The sum of the series.
+        points:
+          type: array
+          items:
+            $ref: '#/components/schemas/UsagePoint'
+          description: Intervals in ascending order. Intervals without requests are omitted.
+      required:
+        - value
+        - label
+        - total
+        - points
+    UsagePoint:
+      type: object
+      description: The count of one interval.
+      properties:
+        time:
+          type: string
+          format: date-time
+          description: Start of the interval.
+        count:
+          type: integer
+          format: int64
+          description: The number of requests or lookups.
+      required:
+        - time
+        - count
+    UsageRanking:
+      type: object
+      description: The most frequent values of a property.
+      properties:
+        rc:
+          type: string
+          description: The outcome. `SUCCESS` on success; otherwise the reason.
+        since:
+          type: string
+          format: date-time
+          description: Start of the period, rounded down to an interval.
+        until:
+          type: string
+          format: date-time
+          description: End of the period, rounded up to an interval.
+        by:
+          type: string
+          description: The property counted.
+        total:
+          type: integer
+          format: int64
+          nullable: true
+          description: The count across all values. Null when only the most frequent values are recorded.
+        through:
+          type: string
+          format: date
+          nullable: true
+          description: >-
+            The last UTC day with classified lookups. Null for other properties, and when no day is
+            classified.
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/UsageRankingRow'
+          description: Values in descending order of count.
+      required:
+        - rc
+        - since
+        - until
+        - by
+        - total
+        - through
+        - rows
+    UsageRankingRow:
+      type: object
+      description: A value and its count.
+      properties:
+        value:
+          type: string
+          description: The value. Empty when it is unknown.
+        label:
+          type: string
+          description: 'A display name for the value: the name of an API key or of an AS. Empty otherwise.'
+        count:
+          type: integer
+          format: int64
+          description: The number of requests or lookups.
+      required:
+        - value
+        - label
+        - count
+    UsageAlert:
+      type: object
+      description: A usage alert.
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The ID of the alert.
+        name:
+          type: string
+          description: The name of the alert. Empty when it has none.
+        label:
+          type: string
+          description: 'The name shown in the email: `name`, or the threshold when `name` is empty.'
+        threshold_pct:
+          type: integer
+          description: The threshold, as a percentage of the quota.
+        created:
+          type: string
+          format: date-time
+          description: When the alert was created.
+        updated:
+          type: string
+          format: date-time
+          description: When the alert was last updated.
+      required:
+        - id
+        - name
+        - label
+        - threshold_pct
+        - created
+        - updated
+    UsageAlertList:
+      type: object
+      description: The usage alerts of an organization.
+      properties:
+        rc:
+          type: string
+          description: The outcome. `SUCCESS` on success; otherwise the reason.
+        alerts:
+          type: array
+          items:
+            $ref: '#/components/schemas/UsageAlert'
+          description: The usage alerts of an organization.
+        max:
+          type: integer
+          description: The maximum number of alerts.
+      required:
+        - rc
+        - alerts
+        - max
+    UsageAlertResult:
+      type: object
+      description: A usage alert.
+      properties:
+        rc:
+          type: string
+          description: The outcome. `SUCCESS` on success; otherwise the reason.
+        alert:
+          $ref: '#/components/schemas/UsageAlert'
+      required:
+        - rc
+        - alert
+    UsageAlertCreateRequest:
+      type: object
+      description: The usage alert to create.
+      properties:
+        name:
+          type: string
+          maxLength: 100
+          description: A name for the alert.
+        threshold_pct:
+          type: integer
+          minimum: 1
+          maximum: 1000
+          description: The threshold, as a percentage of the quota.
+      required:
+        - threshold_pct
+    UsageAlertUpdateRequest:
+      type: object
+      description: The fields to update.
+      properties:
+        name:
+          type: string
+          maxLength: 100
+          description: The new name. An empty string removes the name.
+        threshold_pct:
+          type: integer
+          minimum: 1
+          maximum: 1000
+          description: The threshold, as a percentage of the quota.
+    AccountRefusal:
+      type: object
+      description: A refused request.
+      properties:
+        rc:
+          type: string
+          description: The reason the request was refused.
+        errors:
+          type: array
+          items:
+            type: string
+          description: The invalid or excessive fields, each with a code.
+        retry_after:
+          type: string
+          format: date-time
+          description: When to repeat the request. Present for `TOO_SOON`.
+      required:
+        - rc
+    UsageRefusal:
+      type: object
+      description: A refused request.
+      properties:
+        rc:
+          type: string
+          description: The outcome. `SUCCESS` on success; otherwise the reason.
+        errors:
+          type: array
+          items:
+            type: string
+          description: The invalid parameters or fields, each with a code. Present for `INVALID`.
+        retry_after:
+          type: string
+          format: date-time
+          description: When the next query is accepted. Present for `TOO_SOON`.
+      required:
+        - rc
     OauthMetadata:
       type: object
       properties:
@@ -3848,8 +6013,7 @@ components:
             - low
           description: |
             How sure we are that the address is an ISP proxy: `high` where we're sure, `medium`
-            where it likely is, and `low` where it may be, on evidence too weak to block it on
-            alone.
+            where it likely is, and `low` where we're less sure than that.
     PubproxyDetail:
       type: object
       properties:
@@ -5397,12 +7561,104 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/AccountRc'
-    AccountInvalid:
-      description: The request body is missing a required field.
+    DeliveryInvalid:
+      description: |
+        A field is not valid, and nothing was saved. `errors` lists each one with a code,
+        for example `region:BAD_REGION`. `rc`: `INVALID`.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/DeliveryRefusal'
+    DeliveryNotFound:
+      description: |
+        No such destination in this organization. `rc`: `NOT_FOUND`.
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/AccountRc'
+    DeliveryConflict:
+      description: |
+        The destination's present state does not allow it. `rc`: `LIMIT_REACHED` (the
+        organization holds the most it may of this kind), `NOT_VERIFIED` (no passing test,
+        or no databases selected), `WRONG_STATE`, `WRONG_KIND` (the operation is for
+        webhooks only, or for storage only), `NOT_CONFIGURED` (the webhook has no URL) or
+        `PAUSED_BY_US`.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/DeliveryRefusal'
+    DeliveryTooSoon:
+      description: |
+        The hourly number of tests is used up, or a full delivery was requested within the
+        last hour. `retry_after` is when the next one is accepted. `rc`: `TOO_SOON`.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/DeliveryRefusal'
+    AccountCreateInvalid:
+      description: |
+        A field is not valid, and no key was created. `errors` lists each one with a code, for
+        example `allowed_scopes:MISSING` or `expires:PAST`. `rc`: `INVALID`.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/AccountRefusal'
+    AccountExceedsKey:
+      description: |
+        The credential lacks the scope (`FORBIDDEN`), or the request exceeds the calling key
+        (`EXCEEDS_KEY`). `errors` lists what exceeds it: `allowed_scopes:<scope>`,
+        `allowed_cidrs:OUTSIDE_KEY` or `expires:AFTER_KEY`.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/AccountRefusal'
+    AccountKeyLimit:
+      description: |
+        The organization has 50 keys created by other keys, counting active keys and keys
+        created in the last 24 hours. `rc`: `LIMIT_REACHED`.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/AccountRefusal'
+    AccountKeyBusy:
+      description: |
+        Another key of the organization is being created. `retry_after` is when to repeat the
+        request. `rc`: `TOO_SOON`.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/AccountRefusal'
+    UsageInvalid:
+      description: |
+        A parameter or field is not valid, and nothing was saved. `errors` lists each one
+        with a code, for example `since:BAD_VALUE`. `rc`: `INVALID`.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/UsageRefusal'
+    UsageTooSoon:
+      description: |
+        The organization has made too many distinct usage queries in the last minute.
+        `retry_after` is when the next one is accepted. `rc`: `TOO_SOON`.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/UsageRefusal'
+    UsageAlertNotFound:
+      description: |
+        No such alert in this organization. `rc`: `NOT_FOUND`.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/AccountRc'
+    UsageAlertConflict:
+      description: |
+        The organization has the maximum number of alerts (`LIMIT_REACHED`), or an alert with
+        this threshold (`DUPLICATE_THRESHOLD`).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/UsageRefusal'
 x-tagGroups:
   - name: InternetData Database API
     tags:
@@ -5412,6 +7668,9 @@ x-tagGroups:
       - Account
       - Organization
       - API keys
+      - Database delivery
+      - Usage
+      - Billing
   - name: InternetData Authorization
     tags:
       - Authorization
