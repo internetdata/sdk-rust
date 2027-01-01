@@ -15,7 +15,7 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@v7
-      - uses: actions-rust-lang/setup-rust-toolchain@v1
+      - uses: actions-rust-lang/setup-rust-toolchain@166cdcfd11aee3cb47222f9ddb555ce30ddb9659 # v1.17.0
 
       # The tag only TRIGGERS this; crates.io publishes whatever the manifest
       # says. Without this check, tagging v1.0.1 against a 1.0.0 Cargo.toml
@@ -39,7 +39,7 @@ jobs:
       # step is therefore allowed to fail and the token is the fallback. Once
       # the crate is published and the config added, OIDC wins on its own and
       # CARGO_REGISTRY_TOKEN can be deleted.
-      - uses: rust-lang/crates-io-auth-action@v1
+      - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
         id: auth
         continue-on-error: true
       # cargo reads the token from the environment: as --token it sat on the
