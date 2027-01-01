@@ -3368,7 +3368,7 @@
           "flag_unicode": "U+1F1E6 U+1F1F9",
           "region": "Vienna",
           "region_code": "AT-9",
-          "city": "Vienna",
+          "city": "Leopoldstadt",
           "postal_code": "1230",
           "latitude": 48.20849,
           "longitude": 16.37208,
@@ -3472,7 +3472,7 @@
           "identity": "verified",
           "verified_by": "list",
           "confidence": "high",
-          "first_seen": "2026-11-21",
+          "first_seen": "2026-08-21",
           "last_seen": "2026-11-21"
         },
         "carrier": {
@@ -3528,7 +3528,7 @@
           "port": 53,
           "recursion_available": true,
           "rcode": 0,
-          "answer_correct": true,
+          "answer_correct": false,
           "first_seen": "2026-08-09",
           "last_seen": "2026-11-07"
         },
@@ -3578,12 +3578,12 @@
         "abuse": {
           "email": "abuse@m247.ro",
           "name": "M247 Europe",
-          "phone": "",
+          "phone": "+40 21 555 0119",
           "address": "Sos. Fabrica de Glucoza, Nr 11B, etaj 1, Sector 2, Bucuresti Romania",
           "country": "AT",
           "network": "146.70.116.0-146.70.116.255",
           "validated": false,
-          "unvalidated_since": ""
+          "unvalidated_since": "2026-10-30"
         },
         "whois": {
           "id": "M247-LTD-Vienna",
@@ -3597,12 +3597,12 @@
           "asn": 9009
         },
         "rwhois": {
-          "id": "",
-          "name": "",
-          "country": "",
-          "source": "",
-          "domain": "",
-          "abuse_email": ""
+          "id": "NET-146-70-116-128-29",
+          "name": "Vienna Colocation Customer",
+          "country": "HU",
+          "source": "m247-rwhois",
+          "domain": "m247global.net",
+          "abuse_email": "noc@m247global.net"
         },
         "reverse_ip": {
           "total": 0,
@@ -3687,7 +3687,7 @@
             "flag_unicode": "U+1F1E6 U+1F1F9",
             "region": "Vienna",
             "region_code": "AT-9",
-            "city": "Vienna",
+            "city": "Leopoldstadt",
             "postal_code": "1230",
             "latitude": 48.20849,
             "longitude": 16.37208,
@@ -3791,7 +3791,7 @@
             "identity": "verified",
             "verified_by": "list",
             "confidence": "high",
-            "first_seen": "2026-11-21",
+            "first_seen": "2026-08-21",
             "last_seen": "2026-11-21"
           },
           "carrier": {
@@ -3829,7 +3829,7 @@
             "port": 53,
             "recursion_available": true,
             "rcode": 0,
-            "answer_correct": true,
+            "answer_correct": false,
             "first_seen": "2026-08-09",
             "last_seen": "2026-11-07"
           },
@@ -3878,12 +3878,12 @@
           "abuse": {
             "email": "abuse@m247.ro",
             "name": "M247 Europe",
-            "phone": "",
+            "phone": "+40 21 555 0119",
             "address": "Sos. Fabrica de Glucoza, Nr 11B, etaj 1, Sector 2, Bucuresti Romania",
             "country": "AT",
             "network": "146.70.116.0-146.70.116.255",
             "validated": false,
-            "unvalidated_since": ""
+            "unvalidated_since": "2026-10-30"
           },
           "whois": {
             "id": "M247-LTD-Vienna",
@@ -3897,12 +3897,12 @@
             "asn": 9009
           },
           "rwhois": {
-            "id": "",
-            "name": "",
-            "country": "",
-            "source": "",
-            "domain": "",
-            "abuse_email": ""
+            "id": "NET-146-70-116-128-29",
+            "name": "Vienna Colocation Customer",
+            "country": "HU",
+            "source": "m247-rwhois",
+            "domain": "m247global.net",
+            "abuse_email": "noc@m247global.net"
           },
           "reverse_ip": {
             "total": 0,
@@ -12945,6 +12945,326 @@
         }
       },
       {
+        "name": "any-of-false-entry-is-ignored",
+        "why": "A false entry of a list names nothing, as a false member does. Compared with the answer it matched every visitor who is not on Tor.",
+        "body": {
+          "ip": "146.70.116.130",
+          "is_bogon": false,
+          "is_vpn": true,
+          "is_tor": false,
+          "is_relay": false,
+          "is_bot": false,
+          "is_resproxy": true,
+          "is_dcproxy": false,
+          "is_mobproxy": false,
+          "is_ispproxy": false,
+          "is_pubproxy": true,
+          "is_hosting": true,
+          "is_cdn": false,
+          "is_anycast": false,
+          "is_carrier": false,
+          "is_satellite": false,
+          "is_ssh": false,
+          "is_smtp": false,
+          "is_web": false,
+          "is_dns_resolver": false,
+          "is_bittorrent": false,
+          "is_place": false,
+          "vpn": {
+            "provider": "mullvad",
+            "provider_name": "Mullvad",
+            "confidence": "high",
+            "last_seen": "2026-11-13"
+          },
+          "tor": {},
+          "relay": {},
+          "resproxy": {
+            "provider": "brightdata",
+            "provider_name": "Bright Data",
+            "first_seen": "2026-06-01",
+            "last_seen": "2026-11-12",
+            "hits": 7,
+            "hits_days_pct": 42,
+            "providers_num": 2
+          },
+          "dcproxy": {},
+          "mobproxy": {},
+          "ispproxy": {},
+          "pubproxy": {
+            "entry": true,
+            "exit": false,
+            "protocols": [
+              "socks5"
+            ],
+            "num_ports": 1,
+            "num_proxies": 0,
+            "last_seen": "2026-11-12",
+            "last_usable": "2026-11-12"
+          },
+          "hosting": {
+            "provider": "m247",
+            "provider_name": "M247",
+            "confidence": "high",
+            "last_seen": "2026-11-13"
+          },
+          "cdn": {},
+          "bot": {},
+          "carrier": {},
+          "satellite": {},
+          "ssh": {},
+          "smtp": {},
+          "web": [],
+          "dns_resolver": {},
+          "bittorrent": {},
+          "place": {},
+          "location": {
+            "continent": "EU",
+            "continent_name": "Europe",
+            "country": "AT",
+            "country_name": "Austria",
+            "timezone": "Europe/Vienna",
+            "currency_code": "EUR",
+            "currency_name": "Euro",
+            "currency_symbol": "€",
+            "flag_emoji": "🇦🇹",
+            "flag_unicode": "U+1F1E6 U+1F1F9",
+            "region": "Vienna",
+            "region_code": "AT-9",
+            "city": "Vienna",
+            "postal_code": "1230",
+            "latitude": 48.20849,
+            "longitude": 16.37208,
+            "accuracy_radius": 10,
+            "geoname_id": "2761369",
+            "dma_code": "",
+            "last_changed": "2026-10-06"
+          },
+          "asn": {
+            "asn": 9009,
+            "name": "M247 Europe SRL",
+            "domain": "m247global.com",
+            "type": "hosting",
+            "prefix": "146.70.116.0/24",
+            "country": "RO",
+            "rpki_status": "not_found"
+          },
+          "company": {
+            "name": "M247 LTD Vienna Infrastructure",
+            "domain": "m247.ro",
+            "type": "hosting",
+            "country": "AT"
+          },
+          "hostname": "",
+          "abuse": {
+            "email": "abuse@m247.ro",
+            "name": "M247 Europe",
+            "phone": "",
+            "address": "Sos. Fabrica de Glucoza, Nr 11B, etaj 1, Sector 2, Bucuresti Romania",
+            "country": "AT",
+            "network": "146.70.116.0-146.70.116.255",
+            "validated": false,
+            "unvalidated_since": ""
+          },
+          "whois": {
+            "id": "M247-LTD-Vienna",
+            "name": "M247 Vienna",
+            "org": "ORG-MES59-RIPE",
+            "country": "AT",
+            "status": "LEGACY",
+            "source": "ripe",
+            "domain": "m247.ro",
+            "abuse_email": "abuse@m247.ro",
+            "asn": 9009
+          },
+          "rwhois": {
+            "id": "",
+            "name": "",
+            "country": "",
+            "source": "",
+            "domain": "",
+            "abuse_email": ""
+          },
+          "reverse_ip": {
+            "total": 0
+          },
+          "hosted_domains": {
+            "total": 0
+          }
+        },
+        "condition": {
+          "is_tor": [
+            true,
+            false
+          ]
+        },
+        "expect": {
+          "blocked": false,
+          "missing": []
+        }
+      },
+      {
+        "name": "any-of-object-naming-nothing-is-ignored",
+        "why": "An object of a list whose members are all ignored names nothing. Matched, it held for every VPN whatever its provider.",
+        "body": {
+          "ip": "146.70.116.130",
+          "is_bogon": false,
+          "is_vpn": true,
+          "is_tor": false,
+          "is_relay": false,
+          "is_bot": false,
+          "is_resproxy": true,
+          "is_dcproxy": false,
+          "is_mobproxy": false,
+          "is_ispproxy": false,
+          "is_pubproxy": true,
+          "is_hosting": true,
+          "is_cdn": false,
+          "is_anycast": false,
+          "is_carrier": false,
+          "is_satellite": false,
+          "is_ssh": false,
+          "is_smtp": false,
+          "is_web": false,
+          "is_dns_resolver": false,
+          "is_bittorrent": false,
+          "is_place": false,
+          "vpn": {
+            "provider": "mullvad",
+            "provider_name": "Mullvad",
+            "confidence": "high",
+            "last_seen": "2026-11-13"
+          },
+          "tor": {},
+          "relay": {},
+          "resproxy": {
+            "provider": "brightdata",
+            "provider_name": "Bright Data",
+            "first_seen": "2026-06-01",
+            "last_seen": "2026-11-12",
+            "hits": 7,
+            "hits_days_pct": 42,
+            "providers_num": 2
+          },
+          "dcproxy": {},
+          "mobproxy": {},
+          "ispproxy": {},
+          "pubproxy": {
+            "entry": true,
+            "exit": false,
+            "protocols": [
+              "socks5"
+            ],
+            "num_ports": 1,
+            "num_proxies": 0,
+            "last_seen": "2026-11-12",
+            "last_usable": "2026-11-12"
+          },
+          "hosting": {
+            "provider": "m247",
+            "provider_name": "M247",
+            "confidence": "high",
+            "last_seen": "2026-11-13"
+          },
+          "cdn": {},
+          "bot": {},
+          "carrier": {},
+          "satellite": {},
+          "ssh": {},
+          "smtp": {},
+          "web": [],
+          "dns_resolver": {},
+          "bittorrent": {},
+          "place": {},
+          "location": {
+            "continent": "EU",
+            "continent_name": "Europe",
+            "country": "AT",
+            "country_name": "Austria",
+            "timezone": "Europe/Vienna",
+            "currency_code": "EUR",
+            "currency_name": "Euro",
+            "currency_symbol": "€",
+            "flag_emoji": "🇦🇹",
+            "flag_unicode": "U+1F1E6 U+1F1F9",
+            "region": "Vienna",
+            "region_code": "AT-9",
+            "city": "Vienna",
+            "postal_code": "1230",
+            "latitude": 48.20849,
+            "longitude": 16.37208,
+            "accuracy_radius": 10,
+            "geoname_id": "2761369",
+            "dma_code": "",
+            "last_changed": "2026-10-06"
+          },
+          "asn": {
+            "asn": 9009,
+            "name": "M247 Europe SRL",
+            "domain": "m247global.com",
+            "type": "hosting",
+            "prefix": "146.70.116.0/24",
+            "country": "RO",
+            "rpki_status": "not_found"
+          },
+          "company": {
+            "name": "M247 LTD Vienna Infrastructure",
+            "domain": "m247.ro",
+            "type": "hosting",
+            "country": "AT"
+          },
+          "hostname": "",
+          "abuse": {
+            "email": "abuse@m247.ro",
+            "name": "M247 Europe",
+            "phone": "",
+            "address": "Sos. Fabrica de Glucoza, Nr 11B, etaj 1, Sector 2, Bucuresti Romania",
+            "country": "AT",
+            "network": "146.70.116.0-146.70.116.255",
+            "validated": false,
+            "unvalidated_since": ""
+          },
+          "whois": {
+            "id": "M247-LTD-Vienna",
+            "name": "M247 Vienna",
+            "org": "ORG-MES59-RIPE",
+            "country": "AT",
+            "status": "LEGACY",
+            "source": "ripe",
+            "domain": "m247.ro",
+            "abuse_email": "abuse@m247.ro",
+            "asn": 9009
+          },
+          "rwhois": {
+            "id": "",
+            "name": "",
+            "country": "",
+            "source": "",
+            "domain": "",
+            "abuse_email": ""
+          },
+          "reverse_ip": {
+            "total": 0
+          },
+          "hosted_domains": {
+            "total": 0
+          }
+        },
+        "condition": {
+          "vpn": [
+            {
+              "provider": false
+            },
+            {
+              "provider": "nordvpn"
+            }
+          ]
+        },
+        "expect": {
+          "blocked": false,
+          "missing": []
+        }
+      },
+      {
         "name": "empty-detail-is-a-real-false",
         "why": "tor is {} because is_tor is false: present, so not a plan gap, and nothing inside an empty object is reported.",
         "body": {
@@ -18712,6 +19032,7 @@
       "claude-agent",
       "claude-user",
       "claude-web",
+      "cloudbizagent",
       "cloudflare custom hostname verification",
       "cloudflare-agentreadiness",
       "cloudflare-ai-search",
@@ -18722,6 +19043,7 @@
       "compatible: feedblitz",
       "compatible; detectify",
       "compatible; inoreader.com",
+      "compatible;pingbreak",
       "conductor monitoring",
       "cortexwp-ai-connector",
       "crawl",
@@ -18827,6 +19149,8 @@
       "paymentic/",
       "paypal ipn",
       "perplexity-user",
+      "pingbreak-webhook/",
+      "pingbreak/",
       "pingdom",
       "pingping.io/",
       "pinterest",
@@ -18837,6 +19161,7 @@
       "proximic",
       "pulsetic.com",
       "pwabuilderhttpagent",
+      "quantelix-agent",
       "redactuswebclassifier/",
       "rsiteauditor",
       "rssapi/",
@@ -18848,6 +19173,7 @@
       "semonto/",
       "sendcloud/",
       "shopify-captain-hook",
+      "shopify/cloudsurf",
       "simpay-ipn",
       "sistrix optimizer",
       "site24x7",
@@ -18884,8 +19210,10 @@
       "wordfence central",
       "wp-compress/saas",
       "wpmu dev broken link checker",
+      "wpthin/",
       "wpumbrella",
       "www.deadlinkchecker.com",
+      "wydtn/",
       "x-wiz-redagent",
       "y!j-bru",
       "y!j-brw",
@@ -18926,6 +19254,16 @@
       "CheckTheCal LinkFinderBot/1.0 (+https://checkthecal.com/link-finder-bot; calendar link finder)",
       "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0.0.0 Safari/537.36 KonversAI-Bot/1.0 (+https://konvers.ai; contact@konvers.ai)",
       "AnaleoBot-Manual/1.0",
+      "Mozilla/5.0 (compatible; PingBreak Free monitoring; +https://pingbreak.com/)",
+      "Pingbreak-Webhook/2",
+      "Mozilla/5.0 (Linux; Android 11; moto g power (2022)) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Mobile Safari/537.36 WPThin/1.0",
+      "Quantelix-Agent",
+      "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Shopify/Cloudsurf (bot; +https://www.shopify.com)",
+      "wydtn/1.0",
+      "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0 Iztok/1.0 (+https://iztok.ai/bot)",
+      "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/118.0.5993.70 Safari/537.36 (compatible; CMbot/1.0; +https://cmbot.cm.com; web scraping for knowledge; contact: support@cm.com)",
+      "CloudbizAgent/1.0 (+https://agent.cloudbiz.com)",
+      "Mozilla/5.0 (compatible; ZamenPriceBot/1.0; +https://zamen.io/bot)",
       "UptimeBot/1.0 (+https://www.getuptime.co)",
       "FeedOtter/2.1",
       "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
@@ -19017,10 +19355,21 @@
       "Mozilla/5.0 (Linux; U; Android 11; en; Galaxy Watch4) AppleWebKit/537.36 Chrome/61 Mobile Safari/537.36",
       "Stopwatch%20App/3 CFNetwork/1410 Darwin/22.6.0",
       "WordPress/6.9; https://follow.it",
+      "WordPress/6.9; https://pingbreak.com",
       "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36 DomainScopeWatch/1.0",
       "Mozilla/5.0 (compatible; competitor-watch/1.0)",
       "Mozilla/5.0 (Linux; Android 4.4.2; C6833 Build/14.3.A.0.681) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/30.0.0.0 Mobile Safari/537.36 SmartWatch(Sony;SW2;660x800)",
       "BlackBerry9000/4.6.0.167 Profile/MIDP-2.0 Configuration/CLDC-1.1 VendorID/102",
+      "Jamaat/1 CFNetwork/3896.300.71.2.4 Darwin/27.3.0",
+      "Mozilla/5.0 (Series40; NokiaC3-03/07.48; Profile/MIDP-2.1 Configuration/CLDC-1.1) Gecko/20100401 S40OviBrowser/2.2.0.0.33",
+      "Mozilla/5.0 (Symbian/3; Series60/5.2 NokiaN8-00/014.002; Profile/MIDP-2.1 Configuration/CLDC-1.1; en-us) AppleWebKit/525 (KHTML, like Gecko) Version/3.0 BrowserNG/7.2.8.10",
+      "POLARIS/6.01 (BREW 3.1.5; U; en-us; LG; LX265; POLARIS/6.01/WAP) MMP/2.0 profile/MIDP-2.1 Configuration/CLDC-1.1",
+      "Opera/9.80 (Bada; Opera Mini/6.5/32.855; U; en) Presto/2.8.119 Version/11.10",
+      "Mozilla/5.0 (Maemo; Linux armv7l; rv:10.0.1) Gecko/20100101 Firefox/10.0.1 Fennec/10.0.1",
+      "Mozilla/4.0 (compatible; MSIE 4.01; Windows CE; PPC; 240x320)",
+      "Mozilla/4.0 (compatible; MSIE 6.0; Windows CE; Android 4.0)",
+      "MyApp/1 CFNetwork/1128.0.1 Darwin/19.6.0 (x86_64)",
+      "Mozilla/5.0 (X11; U; Linux i686; en-US) AppleWebKit/534.3 (KHTML, like Gecko) MeeGo/1.0 Chrome/6.0.472.63 Safari/534.3",
       "Mozilla/5.0 (SymbianOS/9.2; U; Series60/3.1 NokiaN95/12.0.013; Profile/MIDP-2.0 Configuration/CLDC-1.1 ) AppleWebKit/413 (KHTML, like Gecko) Safari/413",
       "Mozilla/5.0 (SMART-TV; LINUX; Tizen 7.0) AppleWebKit/537.36 (KHTML, like Gecko) Version/7.0 Chrome/145.0.0.0 TV Safari/537.36",
       "Mozilla/5.0 (PlayStation; PlayStation 5/2.26) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/13.0 Safari/605.1.15",
