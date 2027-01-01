@@ -6,7 +6,7 @@ What each release changed for you, newest first. Each line is a commit's summary
 
 ### Fixes
 
-- Reject an empty list of block conditions when building middleware ([`b112159`](https://github.com/internetdata/sdk-rust/commit/b1121596824a8b54e1a115273fe4f88bcb3eea51))
+- Reject an empty list of block conditions when building middleware ([`b112159`](https://github.com/internetdata/sdk-rust/commit/b1121596824a8b54e1a115273fe4f88bcb3eea51)). If you used `block_condition(vec![])` to look up visitors without blocking them, omit `block_condition`.
 - Recognize eight more crawler signatures in middleware ([`f391ee5`](https://github.com/internetdata/sdk-rust/commit/f391ee5ca1d78fcb0acdd854946ffa3d60f2dc93))
 
 ## 4.9.2 - 2026-12-30
