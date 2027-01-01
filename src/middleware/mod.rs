@@ -111,7 +111,8 @@ pub struct Options {
     /// accessor.
     pub ip_selector: Option<IpSelector>,
 
-    /// What to block on. Leave it empty to only enrich the request.
+    /// What to block on. Leave this as `None` to enrich requests without blocking.
+    /// An empty list cannot match any request, so [`Core::new`] rejects it.
     pub block_condition: Option<Conditions>,
 
     /// Block when the lookup itself fails. Our outage should not become yours.
@@ -282,8 +283,9 @@ pub struct Core {
 }
 
 impl Core {
-    /// Refuses a condition that constrains nothing, holds a NaN or writes a
-    /// bound as a nested [`Condition`], and builds a client when none was passed.
+    /// Refuses an empty condition list or a condition that constrains nothing,
+    /// holds a NaN or writes a bound as a nested [`Condition`].
+    /// Builds a client when none was passed.
     /// With no client and no API key, or a blank one, it says so once through
     /// [`Options::on_warn`].
     pub fn new(options: Options) -> Result<Self, Error> {

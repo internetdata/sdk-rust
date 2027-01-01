@@ -16467,6 +16467,11 @@
         "condition": {}
       },
       {
+        "name": "empty-condition-list",
+        "why": "An empty list can never match a visitor. Omit the condition to let everyone through.",
+        "condition": []
+      },
+      {
         "name": "every-entry-ignored",
         "why": "Ignoring false leaves this constraining nothing, so it must be refused rather than silently blocking everybody.",
         "condition": {

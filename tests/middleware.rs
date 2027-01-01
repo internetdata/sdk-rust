@@ -151,6 +151,17 @@ async fn corpus_conditions() {
 }
 
 #[test]
+fn an_empty_block_condition_list_is_refused_but_omitting_it_is_valid() {
+    let options = || Options::new().api_key("key");
+    Core::new(options()).expect("no condition means enrichment only");
+    let Err(error) = Core::new(options().block_condition(Vec::<Condition>::new())) else {
+        panic!("an empty block condition list would let every request through");
+    };
+    assert!(matches!(error, internetdata::Error::Config(_)));
+    assert!(error.to_string().contains("empty"), "{error}");
+}
+
+#[test]
 fn corpus_refuses_a_condition_that_constrains_nothing() {
     for case in corpus::load().middleware.invalid_conditions {
         let condition = from_json(&case.condition).expect("a readable condition");
